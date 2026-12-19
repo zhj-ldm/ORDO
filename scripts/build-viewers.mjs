@@ -116,10 +116,12 @@ function buildWin() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ordo-win-tpl-"));
   try {
     if (process.platform === "win32") {
-      run("powershell", ["-NoProfile", "-Command", `Expand-Archive -LiteralPath '${zip}' -DestinationPath '${tmp}' -Force`]);
+      // Windows 10+ 自带 bsdtar，能直接解 zip；比 PowerShell Expand-Archive 更稳（后者在 pwsh 7 上对大 zip 会报 ExtractToDirectory 重载错误）
+      run("tar.exe", ["-xf", zip, "-C", tmp]);
     } else {
       run("unzip", ["-q", zip, "-d", tmp]);
     }
+    if (!fs.existsSync(path.join(tmp, "electron.exe"))) throw new Error("解压 Windows 运行时失败：没有找到 electron.exe");
     rmrf(outDir);
     fs.mkdirSync(path.dirname(outDir), { recursive: true });
     fs.cpSync(tmp, outDir, { recursive: true, force: true });
