@@ -1,0 +1,2838 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https: data:; font-src 'self' data:; frame-src 'self' about: blob:; connect-src 'none'">
+<title>未命名.ordo — ORDO</title>
+<style>
+:root{
+  --paper:#FFFFFF;
+  --desk:#F5F4F1;
+  --ink:#141414;
+  --ink2:#5E5E5A;
+  --ink3:#9C9C96;
+  --line:#E6E4DE;
+  --line2:#F1EFEA;
+  --seal:#C13B2E;
+
+  --serif:"Songti SC","Source Han Serif SC","Noto Serif CJK SC",Georgia,"Times New Roman",serif;
+  --sans:"PingFang SC","Hiragino Sans GB",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+
+  --r1:3px; --r2:7px; --r3:999px;
+
+  --rail:184px;
+  --panel:392px;
+  --pw:794px;   /* 页面尺寸（默认 A4 @96dpi，可改） */
+  --ph:1123px;
+  --mx:74px;    /* 版心边距（随页面尺寸计算） */
+  --my:74px;
+  --mb:66px;
+  --padx:78px;  /* 正文左右内边距 */
+}
+
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;background:var(--desk);color:var(--ink);
+  font-family:var(--sans);
+  -webkit-font-smoothing:antialiased;
+  overflow:hidden;
+}
+
+/* ───────────── top bar ───────────── */
+#topbar{
+  height:52px;display:flex;align-items:center;gap:16px;
+  padding:0 18px 0 20px;background:var(--paper);
+  border-bottom:1px solid var(--line);
+  position:relative;z-index:20;
+}
+.mark{
+  font-family:var(--mono);font-size:11px;letter-spacing:.34em;
+  color:var(--ink);user-select:none;
+}
+.fname{
+  font-size:12.5px;color:var(--ink3);font-family:var(--mono);
+  letter-spacing:.02em;
+}
+.spacer{flex:1}
+.pill{
+  font-family:var(--sans);font-size:12.5px;color:var(--ink2);
+  background:transparent;border:1px solid var(--line);
+  height:30px;padding:0 15px;border-radius:var(--r3);
+  cursor:pointer;letter-spacing:.04em;
+  transition:color .18s,border-color .18s,background .18s;
+}
+.pill:hover{color:var(--ink);border-color:#D3D1C9}
+.pill[aria-pressed="true"]{
+  background:var(--ink);color:#fff;border-color:var(--ink);
+}
+.pill.ghost{border-color:transparent;color:var(--ink3)}
+.pill.ghost:hover{color:var(--ink)}
+
+/* ───────────── shell ───────────── */
+#main{display:flex;height:calc(100vh - 52px - 28px)}
+
+/* rail */
+#rail{
+  width:var(--rail);flex:0 0 var(--rail);
+  background:var(--desk);border-right:1px solid var(--line);
+  overflow-y:auto;overflow-x:hidden;
+  padding:16px 0 24px;
+  transition:margin-left .26s cubic-bezier(.2,.7,.2,1);
+}
+body.rail-off #rail{margin-left:calc(-1 * var(--rail))}
+.railadd{
+  display:block;width:126px;margin:0 auto 8px;padding:4px 0;
+  font-family:var(--sans);font-size:19px;font-weight:300;line-height:1;color:var(--ink3);
+  background:transparent;border:0;border-radius:0;
+  cursor:pointer;transition:color .16s,transform .16s;
+}
+.railadd:hover{color:var(--ink);background:transparent;transform:scale(1.12)}
+.th{
+  width:126px;margin:0 auto 18px;cursor:pointer;position:relative;
+}
+.th .sheet{
+  width:126px;height:178px;background:#fff;
+  border:1px solid var(--line);border-radius:2px;
+  overflow:hidden;position:relative;
+  box-shadow:0 1px 2px rgba(20,20,20,.04);
+  transition:border-color .18s,box-shadow .18s;
+}
+.th .sheet>*{
+  pointer-events:none;
+}
+.th .no{
+  font-family:var(--mono);font-size:10px;color:var(--ink3);
+  text-align:center;margin-top:6px;letter-spacing:.08em;
+}
+.th:hover .sheet{border-color:#C9C7BF}
+.th.on .sheet{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.th.on .no{color:var(--ink)}
+
+/* stage */
+#stage{
+  flex:1;overflow:auto;position:relative;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:0; /* 编辑视图同样顶格：最小缩放 = 适应窗口，上下贴边不留白 */
+}
+.page-wrap{
+  width:calc(var(--pw) * var(--s,1));
+  height:calc(var(--ph) * var(--s,1));
+  flex:0 0 auto;position:relative;
+}
+.page{
+  width:var(--pw);height:var(--ph);
+  background:var(--paper);
+  transform:scale(var(--s,1));transform-origin:top left;
+  box-shadow:0 1px 0 rgba(20,20,20,.05),0 18px 44px -22px rgba(20,20,20,.22);
+  position:relative;overflow:hidden;
+}
+.page.in{animation:pgIn .42s cubic-bezier(.2,.7,.2,1)}
+@keyframes pgIn{from{opacity:0;transform:scale(var(--s,1)) translateY(8px)}to{opacity:1;transform:scale(var(--s,1))}}
+.pbody{
+  position:absolute;inset:0;
+  padding:var(--my) var(--padx) var(--mb);
+  font-family:var(--serif);
+}
+/* 页脚行（ORDO / 文档名）已移除：页面底部不再渲染 .pfoot */
+
+/* document typography */
+.eyebrow{
+  font-family:var(--mono);font-size:10px;letter-spacing:.28em;
+  color:var(--ink3);text-transform:uppercase;margin-bottom:34px;
+}
+h1{
+  font-family:var(--serif);font-size:46px;line-height:1.32;
+  font-weight:600;letter-spacing:-.01em;margin:0 0 22px;
+}
+h2{
+  font-family:var(--serif);font-size:23px;line-height:1.5;
+  font-weight:600;margin:0 0 20px;letter-spacing:.01em;
+}
+h3{
+  font-family:var(--sans);font-size:13px;font-weight:600;
+  letter-spacing:.06em;margin:0 0 10px;color:var(--ink);
+}
+p{
+  font-size:15.5px;line-height:1.95;margin:0 0 17px;
+  color:#22221F;text-align:left;hyphens:none;
+}
+.lead{font-size:18px;line-height:1.85;color:#1B1B18}
+.sub{font-size:14px;line-height:1.9;color:var(--ink2);margin-top:8px}
+.meta{
+  font-family:var(--mono);font-size:10px;letter-spacing:.14em;
+  color:var(--ink3);margin-top:46px;
+  display:flex;gap:18px;
+}
+.rule{height:1px;background:var(--line);margin:34px 0}
+.dot-rule{
+  width:26px;height:2px;background:var(--seal);margin:0 0 28px;
+}
+
+blockquote{
+  margin:26px 0;padding:2px 0 2px 22px;
+  border-left:2px solid var(--seal);
+  font-size:19px;line-height:1.8;color:#1B1B18;
+}
+blockquote cite{
+  display:block;margin-top:10px;font-style:normal;
+  font-family:var(--mono);font-size:9.5px;color:var(--ink3);letter-spacing:.12em;
+}
+
+table{width:100%;border-collapse:collapse;margin:8px 0 24px;font-family:var(--sans)}
+th,td{
+  text-align:left;padding:11px 0;
+  border-bottom:1px solid var(--line2);
+  font-size:12.5px;line-height:1.65;vertical-align:top;
+}
+th{
+  font-size:10px;letter-spacing:.14em;color:var(--ink3);
+  font-weight:500;border-bottom:1px solid var(--line);
+}
+td:first-child{width:34%;color:var(--ink);font-weight:500}
+td{color:var(--ink2)}
+
+ul.plain{list-style:none;margin:0 0 20px;padding:0}
+ul.plain li{
+  font-size:14.5px;line-height:1.9;color:#22221F;
+  padding-left:18px;position:relative;margin-bottom:9px;
+}
+ul.plain li::before{
+  content:"";position:absolute;left:0;top:12px;
+  width:6px;height:1px;background:var(--ink3);
+}
+code.i{
+  font-family:var(--mono);font-size:12px;
+  background:#FAF9F6;border:1px solid var(--line2);
+  padding:1px 5px;border-radius:var(--r1);color:#3A3A36;
+}
+
+/* media block */
+.media{
+  position:absolute;background:#1A1A18;border-radius:var(--r2);
+  overflow:hidden;cursor:default;
+  box-shadow:0 10px 30px -14px rgba(20,20,20,.4);
+}
+.media .poster{
+  position:absolute;inset:0;
+  background:
+    radial-gradient(120% 90% at 18% 12%, #3E4A44 0%, transparent 55%),
+    radial-gradient(90% 80% at 88% 82%, #6B4B3A 0%, transparent 60%),
+    linear-gradient(155deg,#232623 0%,#141514 100%);
+}
+.media .poster::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(0deg,rgba(0,0,0,.55) 0%,transparent 46%);
+}
+.media .glyph{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  width:44px;height:44px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.55);
+  display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(2px);
+  transition:transform .2s,background .2s;
+}
+.media:hover .glyph{transform:translate(-50%,-50%) scale(1.06);background:rgba(255,255,255,.1)}
+.media .glyph i{
+  width:0;height:0;border-left:10px solid #fff;
+  border-top:6px solid transparent;border-bottom:6px solid transparent;
+  margin-left:3px;
+}
+.media .cap{
+  position:absolute;left:14px;right:14px;bottom:11px;
+  display:flex;justify-content:space-between;align-items:center;
+  font-family:var(--mono);font-size:9px;letter-spacing:.12em;color:rgba(255,255,255,.72);
+}
+.media .bar{
+  position:absolute;left:0;bottom:0;height:2px;width:0;
+  background:var(--seal);transition:width .2s linear;
+}
+.media.playing .bar{animation:run 12s linear forwards}
+.media.playing .poster{animation:kb 12s ease-out forwards}
+@keyframes run{to{width:100%}}
+@keyframes kb{to{transform:scale(1.08)}}
+.media .grip{
+  position:absolute;right:-1px;bottom:-1px;width:16px;height:16px;
+  cursor:nwse-resize;display:none;
+  background:linear-gradient(135deg,transparent 46%,rgba(255,255,255,.9) 47%,rgba(255,255,255,.9) 61%,transparent 62%);
+}
+.media .mstage{position:absolute;inset:0;overflow:hidden;background:#0E0E0D}
+.media video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.media .mcover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1;transition:opacity .3s;pointer-events:none}
+.media img.mimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#F1EFEA;user-select:none}
+.media .merr{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:14px;font-family:var(--sans);font-size:12px;color:rgba(255,255,255,.85);background:rgba(20,20,20,.86);z-index:6}
+.media.broken .merr{display:flex}
+.media[data-kind="video"] .glyph,.media[data-kind="image"] .glyph,.media[data-kind="audio"] .glyph{display:none}
+.media[data-kind="video"] .poster,.media[data-kind="image"] .poster,.media[data-kind="audio"] .poster{display:none}
+.media audio{position:absolute;left:10px;right:10px;bottom:36px;top:auto;height:32px;width:calc(100% - 20px);object-fit:initial;background:transparent}
+.media .bar{z-index:3}
+.media .cap{z-index:2;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.media[data-kind="video"] .cap,.media[data-kind="image"] .cap{pointer-events:none;bottom:42px}
+.media[data-kind="video"] .cap span:first-child,.media[data-kind="image"] .cap span:first-child{max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.media .mcenter{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:3;cursor:pointer;background:linear-gradient(0deg,rgba(0,0,0,.42) 0%,rgba(0,0,0,.05) 55%,rgba(0,0,0,.18) 100%);transition:opacity .25s}
+.media .mcenter .glyph{position:static;transform:none;width:56px;height:56px;background:rgba(20,20,20,.42);display:flex}
+.media:hover .mcenter .glyph{transform:scale(1.06);background:rgba(20,20,20,.58)}
+.media.is-playing .mcenter{opacity:0;pointer-events:none}
+.media.is-playing .mcover{opacity:0}
+.media .mctrl{
+  position:absolute;left:0;right:0;bottom:0;z-index:4;
+  display:flex;align-items:center;gap:8px;padding:24px 10px 8px;
+  background:linear-gradient(0deg,rgba(0,0,0,.8) 0%,rgba(0,0,0,.4) 55%,transparent 100%);
+  font-family:var(--mono);font-size:10.5px;color:#fff;letter-spacing:.04em;
+}
+/* 播放器触控热区：按钮 32px、进度条 28px 高（点按判定区），触屏大屏也能点准 */
+.media .mctrl .mb{flex:0 0 auto;width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.18);color:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:background .15s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.media .mctrl .mb:hover{background:rgba(255,255,255,.34)}
+.media .mctrl .mb:active{background:rgba(255,255,255,.46)}
+.media .mctrl .mb svg{width:13px;height:13px;display:block;pointer-events:none}
+.media .mctrl .mseek{flex:1 1 auto;min-width:0;height:28px;margin:0;padding:0;background:transparent;cursor:pointer;accent-color:var(--seal);-webkit-appearance:none;appearance:none;touch-action:manipulation}
+.media .mctrl .mseek::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:rgba(255,255,255,.36)}
+.media .mctrl .mseek::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+.media .mctrl .mtime{flex:0 0 auto;white-space:nowrap;opacity:.92;font-variant-numeric:tabular-nums}
+.media[data-kind="image"] .mctrl{display:none}
+.media[data-kind="image"] .mcenter{background:transparent;opacity:0}
+.media[data-kind="image"]:hover .mcenter{opacity:1;background:rgba(0,0,0,.16)}
+body.editing .media .mctrl,body.editing .media .mcenter{display:none}
+body.editing .media video,body.editing .media audio,body.editing .media img{pointer-events:none}
+/* 应用内全屏：媒体块临时挂到 #fsScrim（position:fixed 覆盖整个 ORDO 窗口），不调用系统全屏 API */
+body.media-fs{overflow:hidden}
+.fs-scrim{position:fixed;inset:0;z-index:9999;background:#000;overflow:hidden}
+.fs-scrim .media.app-fs{position:absolute!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important;background:#000!important;box-shadow:none!important;transform:none!important;outline:0!important}
+.fs-scrim .media.app-fs video{object-fit:contain;background:#000}
+.fs-scrim .media.app-fs img.mimg{object-fit:contain;background:#000}
+.fs-scrim .media.app-fs audio{position:absolute;left:8%;right:8%;bottom:110px;width:84%;height:44px}
+.fs-scrim .media.app-fs .mctrl{display:flex!important;padding:38px 34px 18px;gap:16px;font-size:14px}
+.fs-scrim .media.app-fs .mctrl .mb{width:48px;height:48px}
+.fs-scrim .media.app-fs .mctrl .mb svg{width:19px;height:19px}
+.fs-scrim .media.app-fs .mctrl .mseek{height:44px}
+.fs-scrim .media.app-fs .mctrl .mseek::-webkit-slider-runnable-track{height:5px;border-radius:3px}
+.fs-scrim .media.app-fs .mctrl .mseek::-webkit-slider-thumb{width:20px;height:20px;margin-top:-7.5px}
+.fs-scrim .media.app-fs .mcenter .glyph{width:100px;height:100px}
+.fs-scrim .media.app-fs .grip,.fs-scrim .media.app-fs .cap{display:none}
+.fs-exit{position:absolute;right:24px;top:20px;z-index:10001;border:0;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-family:var(--sans);font-size:15px;letter-spacing:.06em;line-height:1;min-height:48px;padding:0 24px;display:inline-flex;align-items:center;cursor:pointer;backdrop-filter:blur(8px);transition:background .15s;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.fs-exit:hover{background:rgba(255,255,255,.34)}
+.fs-exit:active{background:rgba(255,255,255,.46)}
+body.editing .media{cursor:move;outline:1px dashed rgba(193,59,46,.55);outline-offset:2px}
+body.editing .media .grip{display:block}
+
+/* HTML 交互组件：沙盒 iframe 小窗，默认无边框 / 无阴影 / 透明底，无缝贴在底板上 */
+.component{position:absolute;overflow:hidden;background:transparent;border:0;border-radius:0;box-shadow:none;cursor:default}
+.component .ciframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent;pointer-events:auto;overscroll-behavior:contain}
+.component[data-frame="card"]{border:1px solid var(--line);border-radius:var(--r2);box-shadow:0 8px 24px -18px rgba(20,20,20,.25);background:#fff}
+.component .grip{position:absolute;right:-1px;bottom:-1px;width:16px;height:16px;cursor:nwse-resize;display:none;background:linear-gradient(135deg,transparent 46%,rgba(193,59,46,.85) 47%,rgba(193,59,46,.85) 61%,transparent 62%)}
+body.editing .component{cursor:move;outline:1px dashed rgba(193,59,46,.55);outline-offset:2px}
+body.editing .component .ciframe{pointer-events:none}
+body.editing .component .grip{display:block;pointer-events:auto}
+.component.selected,body.editing .component.selected{outline:1px dashed rgba(193,59,46,.85);outline-offset:4px}
+.media.selected,body.editing .media.selected{outline:1px dashed rgba(193,59,46,.85);outline-offset:4px}
+
+/* 页内步进（运行模式：点一下出现一项，像 PPT 的进入动画） */
+body.run .page [data-step]{
+  opacity:0;transform:translateY(14px);
+  transition:opacity .45s ease,transform .45s cubic-bezier(.2,.7,.2,1);
+  pointer-events:none;
+}
+body.run .page [data-step].shown{opacity:1;transform:none;pointer-events:auto}
+
+/* editing affordance */
+body.editing [data-text]{
+  outline:1px dashed rgba(193,59,46,.35);
+  outline-offset:6px;border-radius:2px;
+}
+body.editing [data-text]:focus{
+  outline:1.5px solid rgba(193,59,46,.75);
+  background:#FDFCFA;
+}
+
+/* panel */
+#panel{
+  width:var(--panel);flex:0 0 var(--panel);
+  background:var(--paper);border-left:1px solid var(--line);
+  display:flex;flex-direction:column;position:relative;
+  transition:margin-right .26s cubic-bezier(.2,.7,.2,1);
+}
+body.panel-off #panel{margin-right:calc(-1 * var(--panel))}
+.resizer{
+  position:absolute;left:-3px;top:0;bottom:0;width:6px;
+  cursor:col-resize;z-index:5;
+}
+.resizer:hover{background:linear-gradient(90deg,transparent,rgba(20,20,20,.06),transparent)}
+.phead{
+  height:46px;display:flex;align-items:center;gap:9px;
+  padding:0 16px;border-bottom:1px solid var(--line2);flex:0 0 auto;
+}
+.phead .nm{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em}
+.live{
+  width:5px;height:5px;border-radius:50%;background:var(--seal);
+  box-shadow:0 0 0 3px rgba(193,59,46,.12);
+}
+.phead .lnk{
+  margin-left:auto;font-size:11px;color:var(--ink3);cursor:pointer;
+  border:0;background:none;font-family:var(--sans);padding:4px 2px;
+}
+.phead .lnk:hover{color:var(--ink)}
+.phead .lnk.icon{font-size:16px;line-height:1;padding:2px 4px 5px 6px;color:var(--ink2)}
+.phead .ctx{
+  font-family:var(--mono);font-size:9px;letter-spacing:.06em;color:var(--ink3);
+  margin-left:2px;
+}
+.chatbar{
+  display:flex;align-items:center;gap:8px;padding:7px 14px 7px 16px;
+  border-bottom:1px solid var(--line2);flex:0 0 auto;
+}
+.chatbar .convsel{
+  flex:1 1 auto;min-width:0;height:26px;border:1px solid var(--line2);border-radius:6px;
+  background:transparent;color:var(--ink2);font-family:var(--sans);font-size:11.5px;
+  padding:0 8px;cursor:pointer;outline:none;
+}
+.chatbar .convsel:hover,.chatbar .convsel:focus{border-color:var(--ink3);color:var(--ink)}
+.chatbar .newchat{
+  flex:0 0 auto;border:1px solid var(--line2);border-radius:6px;background:transparent;
+  color:var(--ink2);font-family:var(--sans);font-size:11.5px;padding:4px 9px;cursor:pointer;white-space:nowrap;
+}
+.chatbar .newchat:hover{border-color:var(--ink);color:var(--ink)}
+#panelOpen{
+  position:fixed;right:0;top:70px;z-index:30;
+  letter-spacing:.16em;
+  background:var(--paper);border:1px solid var(--line);border-right:0;
+  border-radius:var(--r3) 0 0 var(--r3);
+  padding:7px 11px;font-family:var(--mono);font-size:9.5px;color:var(--ink2);
+  cursor:pointer;display:none;
+  box-shadow:-6px 0 18px -14px rgba(20,20,20,.3);
+}
+#panelOpen:hover{color:var(--ink)}
+body.panel-off #panelOpen{display:block}
+body.run #panelOpen{display:none}
+
+.feed{flex:1;overflow-y:auto;padding:18px 16px 10px}
+.msg{margin-bottom:20px;max-width:100%}
+.msg .who{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;
+  color:var(--ink3);margin-bottom:7px;
+}
+.msg .body{font-size:13px;line-height:1.85;color:#262622}
+.msg .body b{font-weight:600}
+.msg.user{display:flex;flex-direction:column;align-items:flex-end}
+.msg.user .body{
+  background:#F7F6F2;border-radius:var(--r2) var(--r2) var(--r1) var(--r2);
+  padding:9px 13px;font-size:12.5px;max-width:86%;
+}
+.msg.user .refs{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:5px}
+.msg.user .refs .refchip{background:#fff}
+.msg.user .imgs{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;margin-bottom:6px}
+.msg.user .imgs img{max-width:180px;max-height:140px;border-radius:10px;border:1px solid var(--line);display:block;background:#fff}
+.msg.vision .imgs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.msg.vision .imgs img{max-width:220px;max-height:170px;border-radius:10px;border:1px solid var(--line);display:block;background:#fff}
+.tool{
+  font-family:var(--mono);font-size:10px;line-height:1.7;
+  border:1px solid var(--line);border-radius:var(--r1);
+  padding:7px 10px;margin:8px 0;background:#FCFBF8;color:#3A3A36;
+  white-space:pre-wrap;word-break:break-all;
+  max-height:104px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  scrollbar-width:thin;
+}
+.tool::-webkit-scrollbar{width:6px}
+.tool::-webkit-scrollbar-thumb{background:#DAD8D0;border-radius:3px}
+.tool::-webkit-scrollbar-thumb:hover{background:#C4C2BA}
+.tool b{color:var(--seal);font-weight:500}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.act{
+  font-size:11px;color:var(--ink2);background:#fff;
+  border:1px solid var(--line);border-radius:var(--r3);
+  padding:5px 11px;cursor:pointer;transition:.16s;
+}
+.act:hover{border-color:var(--ink);color:var(--ink)}
+
+.composer{
+  flex:0 0 auto;border-top:1px solid var(--line2);padding:12px 14px 12px;
+}
+.cbox{
+  display:flex;flex-direction:column;
+  border:1px solid var(--line);border-radius:16px;
+  background:#FDFCFA;padding:10px 8px 8px 14px;
+  transition:border-color .18s,background .18s,box-shadow .18s;
+}
+.cbox:focus-within{border-color:#C9C7BF;background:#fff;box-shadow:0 0 0 3px rgba(20,20,20,.04)}
+.cbox textarea{
+  width:100%;border:0;background:none;outline:none;resize:none;
+  height:58px;padding:0;margin:0;
+  font-family:var(--sans);font-size:12.5px;line-height:1.65;color:var(--ink);
+}
+.cbox textarea::placeholder{color:#B4B2AA}
+.refbar,.attachbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 0 7px}
+.refbar:empty,.attachbar:empty{display:none}
+.refchip{
+  display:inline-flex;align-items:center;gap:6px;max-width:100%;
+  font-size:10.5px;color:var(--ink2);background:#F1EFE9;border:1px solid var(--line);
+  border-radius:6px;padding:3px 4px 3px 8px;
+}
+.refchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:230px}
+.refchip button{border:0;background:none;color:var(--ink3);cursor:pointer;font-size:12px;line-height:1;padding:0 3px}
+.refchip button:hover{color:var(--ink)}
+.attchip{position:relative;width:50px;height:50px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:#fff;flex:0 0 auto}
+.attchip img{width:100%;height:100%;object-fit:cover;display:block}
+.attchip button{position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;border:0;background:rgba(20,20,20,.72);color:#fff;font-size:10px;line-height:1;cursor:pointer;padding:0}
+#panel.dropping{outline:1.5px dashed rgba(193,59,46,.85);outline-offset:-5px;border-radius:10px}
+.ctxmenu{
+  position:fixed;z-index:2000;min-width:184px;background:var(--paper);
+  border:1px solid var(--line);border-radius:10px;padding:5px;display:none;
+  box-shadow:0 16px 40px -20px rgba(20,20,20,.35);
+}
+.ctxmenu.on{display:block}
+.ctxitem{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;
+  border:0;background:none;padding:8px 10px;border-radius:7px;
+  font-family:var(--sans);font-size:12px;color:var(--ink);cursor:pointer;text-align:left;
+}
+.ctxitem:hover{background:rgba(20,20,20,.05)}
+.ctxitem i{font-style:normal;font-family:var(--mono);font-size:9px;color:var(--ink3)}
+.ctxitem.danger{color:var(--seal)}
+.checkrow{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2);cursor:pointer;padding:2px 0}
+.checkrow input{width:14px;height:14px;accent-color:var(--seal);margin:0}
+.checkrow .hint2{margin:0;font-size:10.5px}
+.cbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:6px;min-height:34px;padding-right:2px}
+.cbar .go{
+  width:34px;height:34px;flex:0 0 auto;border:0;border-radius:50%;padding:0;
+  background:var(--ink);color:#fff;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:background .18s,transform .12s;appearance:none;-webkit-appearance:none;outline:none;
+}
+.cbar .go:hover{background:#000}
+.cbar .go:active{transform:scale(.93)}
+.cbar .go.stop{background:var(--seal)}
+.cbar .go.stop:hover{background:#A62F23}
+.cbar .go svg{width:16px;height:16px;display:block;pointer-events:none}
+
+/* spec sheet */
+.spec{
+  position:absolute;inset:0;background:var(--paper);z-index:9;
+  padding:22px 20px 26px;overflow-y:auto;
+  display:none;
+}
+.spec.on{display:block}
+.spec h4{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.2em;
+  color:var(--ink3);font-weight:400;margin:0 0 12px;
+}
+.spec .row{
+  border-top:1px solid var(--line2);padding:11px 0;
+  font-size:11.5px;line-height:1.8;color:var(--ink2);
+}
+.spec .row b{color:var(--ink);font-weight:500}
+.spec .row .n{
+  font-family:var(--mono);font-size:9px;color:var(--seal);margin-right:7px;
+}
+.spec .close{
+  position:absolute;right:16px;top:14px;border:0;background:none;
+  font-size:11px;color:var(--ink3);cursor:pointer;font-family:var(--sans);
+}
+
+/* status bar */
+#status{
+  height:28px;display:flex;align-items:center;gap:14px;
+  padding:0 18px;background:var(--paper);border-top:1px solid var(--line);
+  font-family:var(--mono);font-size:9.5px;color:var(--ink3);letter-spacing:.08em;
+  position:relative;z-index:20;
+}
+#status .diag{
+  display:flex;align-items:center;gap:6px;cursor:pointer;margin-left:auto;
+}
+#status .diag i{
+  width:5px;height:5px;border-radius:50%;background:#CFCDC5;display:block;
+}
+#status .diag.bad i{background:var(--seal)}
+#status .diag:hover{color:var(--ink)}
+.zoomctl{display:inline-flex;align-items:center;gap:1px;flex:0 0 auto}
+.zoomctl button{
+  all:unset;box-sizing:border-box;cursor:pointer;min-width:22px;height:20px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:12px;line-height:1;color:var(--ink3);border-radius:4px;
+  transition:color .15s,background .15s;
+}
+.zoomctl button:hover{color:var(--ink);background:#F1EFEA}
+.zoomctl button:disabled{opacity:.28;cursor:default;background:none;color:var(--ink3)}
+.zoomctl #zoomVal{min-width:34px;text-align:center;cursor:pointer;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--ink3);padding:0 2px;border-radius:4px}
+.zoomctl #zoomVal:hover{color:var(--ink);background:#F1EFEA}
+.szbtn{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--ink3);
+  cursor:pointer;padding:2px 7px;border-radius:var(--r3);transition:color .16s,background .16s;
+  user-select:none;
+}
+.szbtn:hover{color:var(--ink);background:var(--desk)}
+.szmenu{
+  position:absolute;left:18px;bottom:34px;width:236px;
+  background:#fff;border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 18px 44px -18px rgba(20,20,20,.3);
+  padding:8px;display:none;z-index:40;
+}
+.szmenu.on{display:block}
+.szmenu h5{font-family:var(--mono);font-size:9px;letter-spacing:.18em;color:var(--ink3);font-weight:400;margin:4px 6px 8px}
+.szmenu button{
+  display:flex;justify-content:space-between;align-items:center;width:100%;
+  border:0;background:none;border-radius:8px;padding:8px 10px;
+  font-size:11.5px;color:var(--ink2);cursor:pointer;font-family:var(--sans);text-align:left;
+  transition:background .14s,color .14s;
+}
+.szmenu button:hover{background:#F5F4F1;color:var(--ink)}
+.szmenu button.on{color:var(--ink);font-weight:500}
+.szmenu button span{font-family:var(--mono);font-size:9px;color:var(--ink3);font-weight:400}
+#stSize{flex:0 0 auto}
+
+.pop{
+  position:absolute;right:16px;bottom:34px;width:330px;max-height:300px;overflow:auto;
+  background:#fff;border:1px solid var(--line);border-radius:var(--r2);
+  box-shadow:0 18px 44px -18px rgba(20,20,20,.3);
+  padding:12px 14px;display:none;z-index:40;
+}
+.pop.on{display:block}
+.pop h5{
+  font-family:var(--mono);font-size:9px;letter-spacing:.18em;
+  color:var(--ink3);font-weight:400;margin:0 0 9px;
+}
+.pop .f{
+  font-size:11px;line-height:1.7;color:var(--ink2);
+  padding:7px 0;border-top:1px solid var(--line2);
+}
+.pop .f b{color:var(--seal);font-weight:500;font-family:var(--mono);font-size:9.5px}
+.pop .ok{font-size:11px;color:var(--ink2);line-height:1.8}
+
+/* ───────────── run mode ───────────── */
+body.run #topbar,
+body.run #rail,
+body.run #panel,
+body.run #status{display:none}
+body.run #main{height:100vh}
+body.run #stage{padding:0;align-items:flex-start;justify-content:center;background:#EFEEEA;overflow:hidden}
+body.run .page{box-shadow:0 30px 80px -40px rgba(20,20,20,.45)}
+.run-ui{position:fixed;inset:0;pointer-events:none;z-index:50;display:none}
+body.run .run-ui{display:block}
+.progress{
+  position:absolute;left:0;bottom:0;height:2px;background:var(--seal);
+  transition:width .3s ease;opacity:.85;
+}
+.pager{
+  position:absolute;right:34px;bottom:26px;
+  font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:#8E8C85;
+  pointer-events:auto;
+}
+.stepinfo{
+  position:absolute;right:34px;bottom:46px;
+  font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:#A8A69F;
+}
+.hint{
+  position:absolute;left:34px;bottom:26px;
+  font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:#A8A69F;
+  opacity:0;transition:opacity .5s;
+}
+body.run .hint{opacity:1}
+body.run.idle .hint{opacity:0}
+
+/* run 模式的页数栏 */
+.runrail{
+  position:absolute;left:26px;top:50%;transform:translateY(-50%);
+  display:flex;flex-direction:column;gap:15px;pointer-events:auto;
+  transition:opacity .3s,transform .3s;
+  max-height:calc(100vh - 72px);
+}
+/* 页数很多时：页号列表限高、可滚动，不再顶出屏幕；隐藏滚动条，像直接在页面上滚一样 */
+.runrail .rpages{
+  display:flex;flex-direction:column;gap:15px;min-height:0;
+  max-height:calc(100vh - 236px);overflow-y:auto;overflow-x:hidden;
+  padding:2px 0;margin:0;
+  scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior:contain;
+  background:none;
+}
+.runrail .rpages::-webkit-scrollbar{display:none;width:0;height:0}
+/* 页号列表下方的 ▲ / ▼：圆角三角 SVG，纯文字感、无边框无底色；视觉只比原来大一点，触控热区保持 48×48 */
+.runrail .rnav{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:0}
+.runrail .rnav button{
+  all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;
+  width:48px;height:48px;min-width:48px;min-height:48px;margin-left:-8px;padding:0 0 0 6px;
+  color:#8E8C85;cursor:pointer;
+  background:none;border:0;border-radius:8px;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  -webkit-user-select:none;user-select:none;
+  transition:color .16s,opacity .16s,background .16s;
+}
+.runrail .rnav button svg{width:15px;height:15px;display:block;pointer-events:none}
+.runrail .rnav button:hover{color:var(--ink)}
+.runrail .rnav button:active{background:rgba(20,20,20,.05);color:var(--ink)}
+.runrail .rnav button:focus-visible{outline:1px solid var(--ink);outline-offset:2px}
+.runrail .rnav button[disabled]{opacity:.25;cursor:default;pointer-events:none}
+.runrail .rpage{
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;
+  color:#B3B1A9;cursor:pointer;transition:color .2s;
+  display:flex;align-items:center;gap:7px;
+  min-height:30px;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+}
+.runrail .rpage::before{
+  content:"";width:10px;height:1px;background:currentColor;opacity:.45;
+  transition:width .24s,opacity .24s;
+}
+.runrail .rpage:hover{color:#6E6C66}
+.runrail .rpage.on{color:var(--ink)}
+.runrail .rpage.on::before{width:22px;opacity:1;background:var(--seal)}
+/* 页栏顶部的纯文字「退出」：无边框、无底色、无图标 */
+.runrail .runexit{
+  all:unset;box-sizing:border-box;display:flex;align-items:center;
+  min-height:32px;padding:0 8px;margin:0 0 2px -8px;
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.16em;line-height:1;
+  color:#8E8C85;cursor:pointer;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:color .2s;
+}
+.runrail .runexit:hover,.runrail .runexit:focus-visible{color:var(--ink)}
+body.no-runrail .runrail{opacity:0;transform:translateY(-50%) translateX(-14px);pointer-events:none}
+
+/* 思考中 */
+.thinking .body{color:var(--ink3);font-size:11.5px;display:flex;align-items:center;gap:6px}
+.thinking .dots{display:inline-flex;gap:3px}
+.thinking .dots span{
+  width:3px;height:3px;border-radius:50%;background:var(--ink3);
+  animation:dotp 1s infinite ease-in-out;
+}
+.thinking .dots span:nth-child(2){animation-delay:.14s}
+.thinking .dots span:nth-child(3){animation-delay:.28s}
+@keyframes dotp{0%,80%,100%{opacity:.25}40%{opacity:1}}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:52px;transform:translate(-50%,8px);
+  background:var(--ink);color:#fff;font-size:11.5px;letter-spacing:.04em;
+  padding:9px 16px;border-radius:var(--r3);
+  opacity:0;transition:.24s;pointer-events:none;z-index:99;
+}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+::-webkit-scrollbar{width:9px;height:9px}
+::-webkit-scrollbar-thumb{background:#DAD8D1;border-radius:9px;border:3px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:#C6C4BC;background-clip:content-box}
+
+/* ───────── Electron 外壳 / 连接 ───────── */
+#topbar{-webkit-app-region:drag}
+#topbar button,#topbar .fname,#topbar .conn{-webkit-app-region:no-drag}
+body.mac #topbar{padding-left:84px}
+#topbar #btnEdit{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#topbar #btnEdit:active{transform:translate(-50%,-50%) scale(.97)}
+body.electron #status{padding-bottom:0}
+.conn{
+  display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 13px;
+  flex:0 0 auto;white-space:nowrap;user-select:none;outline:none;
+  background:transparent;border:1px solid var(--line);border-radius:var(--r3);
+  cursor:pointer;color:var(--ink2);transition:color .18s,border-color .18s,background .18s;
+}
+.conn:focus-visible{border-color:var(--ink)}
+.conn:active{background:#F0EFEB}
+.conn:hover{color:var(--ink);border-color:#D3D1C9;background:#FCFBF9}
+.conn i{width:6px;height:6px;border-radius:50%;background:#CFCDC5;display:block;flex:0 0 auto;transition:background .2s,box-shadow .2s}
+.conn.is-live i{background:#3E8E5A;box-shadow:0 0 0 3px rgba(62,142,90,.13)}
+.conn .m{font-family:var(--mono);font-size:10px;letter-spacing:.04em;white-space:nowrap;flex:0 0 auto}
+
+/* 流式消息 */
+.msg .reason{
+  border-left:2px solid var(--line);padding:1px 0 1px 10px;margin-bottom:8px;
+  font-size:11px;line-height:1.75;color:var(--ink3);white-space:pre-wrap;
+  max-height:110px;overflow:auto;
+}
+.msg .body p{margin:0 0 8px}
+.msg .body p:last-child{margin-bottom:0}
+.msg .body ul{margin:4px 0 8px;padding-left:17px}
+.msg .body li{margin:2px 0}
+.msg .body code{font-family:var(--mono);font-size:10.5px;background:#F4F2ED;border-radius:3px;padding:1px 5px;word-break:break-all}
+.msg .body pre{font-family:var(--mono);font-size:10.5px;line-height:1.65;background:#FAF9F5;border:1px solid var(--line2);border-radius:4px;padding:8px 10px;overflow:auto;margin:4px 0 8px}
+.msg .body pre code{background:none;padding:0}
+.msg .body strong{font-weight:600;color:var(--ink)}
+.msg .reason + .body:empty{display:none}
+.msg .tools .tool{margin:8px 0 0}
+.msg .tools .tool:last-child{margin-bottom:4px}
+.msg.err .body{color:var(--seal)}
+.msg.streaming .reason:empty{display:none}
+.cursor{display:inline-block;width:5px;height:12px;background:var(--ink);vertical-align:-2px;margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* 连接设置弹层 */
+.modal{
+  position:fixed;inset:0;z-index:120;background:rgba(20,20,20,.26);
+  backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;padding:24px;
+}
+.modal.on{display:flex}
+.sheet2{
+  width:780px;max-width:100%;max-height:100%;background:var(--paper);
+  border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 40px 100px -40px rgba(20,20,20,.55);
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:sheetIn .22s cubic-bezier(.2,.7,.2,1);
+}
+@keyframes sheetIn{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+.sheet2 header{display:flex;align-items:center;padding:16px 20px 14px;border-bottom:1px solid var(--line2)}
+.sheet2 header h3{margin:0;font-family:var(--sans);font-weight:600;font-size:13.5px;letter-spacing:.04em;color:var(--ink)}
+.sheet2 header .tag{margin-left:10px;font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--ink3)}
+.sheet2 header .x{
+  margin-left:auto;border:0;background:none;appearance:none;font-size:11px;color:var(--ink3);
+  cursor:pointer;width:28px;height:28px;border-radius:50%;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;transition:color .16s,background .16s;
+}
+.sheet2 header .x:hover{color:var(--ink);background:var(--desk)}
+.cbody{display:flex;min-height:430px;flex:1;overflow:hidden}
+.clist{
+  width:190px;flex:0 0 190px;border-right:1px solid var(--line2);background:#FCFBF9;
+  padding:12px 10px;display:flex;flex-direction:column;gap:6px;overflow-y:auto;
+}
+.cempty{font-size:11px;color:var(--ink3);padding:8px 6px;line-height:1.7}
+.citem{
+  display:flex;flex-direction:column;gap:3px;text-align:left;appearance:none;
+  border:1px solid transparent;background:none;border-radius:10px;
+  padding:8px 11px;cursor:pointer;transition:background .16s,border-color .16s;
+}
+.citem:hover{background:#F5F4F1}
+.citem.on{background:#fff;border-color:var(--line);box-shadow:0 1px 2px rgba(20,20,20,.04)}
+.citem b{font-weight:500;font-size:12px;color:var(--ink);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.citem b i{width:5px;height:5px;border-radius:50%;background:#D5D3CC;flex:0 0 auto}
+.citem.active b i{background:#3E8E5A}
+.citem span{font-family:var(--mono);font-size:8.5px;color:var(--ink3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cnew{
+  margin-top:auto;border:1px dashed #D9D7CF;background:none;border-radius:var(--r3);
+  padding:9px 12px;font-size:11.5px;color:var(--ink2);cursor:pointer;appearance:none;
+  transition:border-color .16s,color .16s,background .16s;
+}
+.cnew:hover{background:#fff}
+.cnew:hover{border-color:var(--ink);color:var(--ink)}
+.cform{flex:1;padding:18px 22px 16px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;min-width:0}
+.cform label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:var(--ink2);letter-spacing:.04em}
+.cform input,.cform select{
+  height:36px;border:1px solid var(--line);border-radius:10px;padding:0 12px;
+  font-family:var(--sans);font-size:12.5px;color:var(--ink);background:#FDFCFA;outline:none;width:100%;
+  transition:border-color .16s,background .16s,box-shadow .16s;
+}
+.cform input:focus,.cform select:focus{border-color:#C9C7BF;background:#fff;box-shadow:0 0 0 3px rgba(20,20,20,.04)}
+.cform select{
+  appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239C9C96' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 13px center;background-size:10px 6px;
+}
+.cform input::placeholder{color:#B4B2AA}
+.cform .hint2{font-family:var(--mono);font-size:9px;color:var(--ink3);letter-spacing:.01em;margin-top:-5px;word-break:break-all;line-height:1.7}
+.keyrow{display:flex;gap:6px}
+.keyrow input{flex:1;min-width:0}
+.keyrow button{
+  flex:0 0 auto;height:36px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r3);
+  background:#fff;font-size:11.5px;color:var(--ink2);cursor:pointer;white-space:nowrap;
+  appearance:none;-webkit-appearance:none;transition:border-color .16s,color .16s,background .16s;
+}
+.keyrow button:hover{border-color:var(--ink);color:var(--ink)}
+.keyrow button:disabled{opacity:.5;cursor:default}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cstatus{min-height:20px;font-size:11.5px;line-height:1.65;color:var(--ink2);border-radius:var(--r2);padding:0;word-break:break-word}
+.cstatus.ok{color:#2E7D4F}
+.cstatus.err{color:var(--seal)}
+.cstatus.busy{color:var(--ink3)}
+.cfoot2{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:8px}
+.cfoot2 .flex1{flex:1}
+.ghost2{
+  height:34px;padding:0 18px;border:1px solid var(--line);background:#fff;border-radius:var(--r3);
+  font-size:12px;color:var(--ink2);cursor:pointer;transition:.16s;white-space:nowrap;
+  appearance:none;-webkit-appearance:none;outline:none;line-height:1;
+}
+.ghost2:hover{border-color:var(--ink);color:var(--ink)}
+.ghost2.danger:hover{border-color:var(--seal);color:var(--seal)}
+.ghost2:disabled{opacity:.5;cursor:default}
+.primary{
+  height:34px;padding:0 22px;border:1px solid var(--ink);background:var(--ink);color:#fff;
+  border-radius:var(--r3);font-size:12px;cursor:pointer;letter-spacing:.04em;white-space:nowrap;
+  appearance:none;-webkit-appearance:none;outline:none;line-height:1;transition:background .16s;
+}
+.primary:hover{background:#000}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <div class="mark">ORDO</div>
+  <div class="fname" id="fname" data-text>未命名.ordo</div>
+  <div class="spacer"></div>
+  <span class="conn" id="btnConn" role="button" tabindex="0" title="模型连接（API 地址 / API Key / 模型）"><i></i><span class="m" id="connLabel">未连接</span></span>
+  <button class="pill" id="btnEdit" aria-pressed="false">编辑</button>
+  <button class="pill ghost" id="btnRun">运行</button>
+</div>
+
+<div id="main">
+  <aside id="rail"></aside>
+
+  <section id="stage">
+    <div class="page-wrap" id="wrap">
+      <!-- pages injected -->
+    </div>
+  </section>
+
+  <aside id="panel">
+    <div class="resizer" id="resizer"></div>
+
+    <div class="phead">
+      <span class="live"></span>
+      <span class="nm">ORDO AI</span>
+      <span class="ctx" id="ctx">第 01 页 · 已测量</span>
+      <button class="lnk" id="btnSpec">规范</button>
+      <button class="lnk icon" id="btnPanelOff" title="收起面板（⌥H）">›</button>
+    </div>
+
+    <div class="chatbar">
+      <select class="convsel" id="convSel" aria-label="切换对话" title="切换这个文件里的对话"></select>
+      <button class="newchat" id="btnNewChat" type="button" title="在这个文件里新建一份空白对话（不带之前的记忆）">＋ 新对话</button>
+    </div>
+
+    <div class="feed" id="feed"></div>
+
+    <div class="composer">
+      <div class="cbox">
+        <div class="refbar" id="refBar"></div>
+        <div class="attachbar" id="attachBar"></div>
+        <textarea id="input" placeholder="让 AI 改这份文档，或者直接问它"></textarea>
+        <div class="cbar">
+          <button class="go" id="btnSend" type="button" title="发送（⏎）" aria-label="发送"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3.2"/><path d="M3.6 7.4 8 3l4.4 4.4"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="spec" id="spec">
+      <button class="close" id="btnSpecClose">关闭</button>
+      <h4>ORDO AI SPEC v0.1</h4>
+      <div class="row"><b>权威层级</b>　规范 &gt; 系统 &gt; 开发者 &gt; 用户 &gt; 指引。低层不得覆盖高层，冲突时取高层。</div>
+      <div class="row"><span class="n">01</span><b>忠实于意图</b>　执行用户想要的结果，不是执行字面措辞。歧义先问，不要猜着改。</div>
+      <div class="row"><span class="n">02</span><b>可归因</b>　每一处改动都标记作者、时间、理由，能单独撤回。</div>
+      <div class="row"><span class="n">03</span><b>不静默覆盖</b>　用户手改过的文字，AI 不得直接改写，只能提出建议。</div>
+      <div class="row"><span class="n">04</span><b>声明不确定</b>　数据、引用、事实没有来源时，明说没有，不许编。</div>
+      <div class="row"><span class="n">05</span><b>人保留最终决定权</b>　破坏性操作先提案；一键撤回永远可用。</div>
+      <div class="row"><span class="n">06</span><b>说明做了什么</b>　操作后给一句结果，不要复述过程。</div>
+      <div class="row"><span class="n">07</span><b>权限逐级申请</b>　读 → 编辑 → 改结构 → 导出 → 操作本机。越级必须先获授权。</div>
+      <div class="row" style="border-bottom:1px solid var(--line2);color:var(--ink3)">
+        参考：OpenAI Model Spec 的权威层级与五项价值；Anthropic Constitution 的显式规范写法；MCP 的工具契约。
+      </div>
+    </div>
+  </aside>
+</div>
+
+<button id="panelOpen" title="展开 AI 面板（⌥H）">‹ AI</button>
+
+<div id="status">
+  <span id="stPage">01 / 05</span>
+  <span id="stZoom" class="zoomctl" title="缩放：⌘/Ctrl + 加号 / 减号 / 0，或按住 ⌘/Ctrl 滚轮"><button type="button" id="zoomOut" aria-label="缩小" title="缩小（⌘−）">−</button><span id="zoomVal" title="点击恢复适应窗口（⌘0）">—</span><button type="button" id="zoomIn" aria-label="放大" title="放大（⌘+）">+</button></span>
+  <span class="szbtn" id="stSize" role="button" tabindex="0" title="页面尺寸 / 比例（AI 也可以直接改）">A4 · 794×1123</span>
+  <span id="stSteps"></span>
+  <span id="stMode">编辑</span>
+  <div class="diag" id="diag"><i></i><span id="diagTxt">无问题</span></div>
+  <div class="pop" id="pop"></div>
+  <div class="szmenu" id="szMenu"></div>
+</div>
+
+<div class="run-ui">
+  <div class="runrail" id="runrail"></div>
+  <div class="progress" id="progress"></div>
+  <div class="stepinfo" id="stepinfo"></div>
+  <div class="pager" id="pager">01 / 05</div>
+  <div class="hint">点击 / → 步进 · 翻页　← 后退　H 页栏　F 全屏　ESC 退出</div>
+</div>
+
+<div class="modal" id="connModal" aria-hidden="true">
+  <div class="sheet2" role="dialog" aria-modal="true" aria-label="模型连接">
+    <header>
+      <h3>模型连接</h3>
+      <span class="tag">CONNECTION</span>
+      <button class="x" id="connClose" type="button" title="关闭（ESC）">✕</button>
+    </header>
+    <div class="cbody">
+      <aside class="clist">
+        <div id="connItems"></div>
+        <button class="cnew" id="connNew" type="button">＋ 新建连接</button>
+      </aside>
+      <form class="cform" id="connForm" autocomplete="off">
+        <label>名称（仅本机显示）
+          <input id="fName" placeholder="例如 DeepSeek">
+        </label>
+        <label>协议
+          <select id="fProtocol">
+            <option value="openai">OpenAI 兼容（Chat Completions · /chat/completions）</option>
+            <option value="anthropic">Anthropic（Messages · /v1/messages）</option>
+          </select>
+        </label>
+        <label>API 地址（Base URL）
+          <input id="fBase" list="basePresets" spellcheck="false" placeholder="https://api.deepseek.com/v1">
+          <datalist id="basePresets">
+            <option value="https://api.deepseek.com/v1">DeepSeek</option>
+            <option value="https://api.openai.com/v1">OpenAI</option>
+            <option value="https://api.anthropic.com">Anthropic（协议选 Anthropic）</option>
+            <option value="https://openrouter.ai/api/v1">OpenRouter</option>
+            <option value="https://api.siliconflow.cn/v1">硅基流动 SiliconFlow</option>
+            <option value="https://dashscope.aliyuncs.com/compatible-mode/v1">通义千问（兼容模式）</option>
+            <option value="https://open.bigmodel.cn/api/paas/v4">智谱 GLM</option>
+            <option value="https://ark.cn-beijing.volces.com/api/v3">火山方舟 Ark</option>
+            <option value="http://localhost:11434/v1">Ollama 本地</option>
+          </datalist>
+        </label>
+        <div class="hint2" id="endpointHint">实际请求：填写 API 地址后显示</div>
+        <label>API Key
+          <div class="keyrow">
+            <input id="fKey" type="password" spellcheck="false" placeholder="sk-…">
+            <button type="button" id="keyEye">显示</button>
+          </div>
+        </label>
+        <div class="hint2" id="keyHint"></div>
+        <label>模型
+          <div class="keyrow">
+            <input id="fModel" list="modelList" spellcheck="false" placeholder="deepseek-chat">
+            <button type="button" id="btnModels">获取列表</button>
+          </div>
+          <datalist id="modelList"></datalist>
+        </label>
+        <div class="row2">
+          <label>温度（0–2）
+            <input id="fTemp" type="number" min="0" max="2" step="0.1" value="0.3">
+          </label>
+          <label>最大输出 token
+            <input id="fMax" type="number" min="256" max="32000" step="256" value="2048">
+          </label>
+        </div>
+        <label class="checkrow">
+          <input id="fVision" type="checkbox">
+          <span>支持图片理解（视觉）</span>
+          <span class="hint2">勾选后可把图片拖进对话，AI也能自己查看图片文件</span>
+        </label>
+        <div class="cstatus" id="connStatus"></div>
+        <div class="cfoot2">
+          <button type="button" class="ghost2" id="btnTest">测试连接</button>
+          <span class="flex1"></span>
+          <button type="button" class="ghost2 danger" id="btnDelete" style="display:none">删除</button>
+          <button type="submit" class="primary" id="btnSave">保存并使用</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<div class="ctxmenu" id="ctxMenu"></div>
+
+<script>
+"use strict";
+
+/* ═══════════════ 状态 ═══════════════ */
+const S = {
+  mode: "edit",
+  zoom: 1,          // 编辑视图缩放倍率（1 = 适应窗口；不影响运行模式）
+  page: 0,
+  editing: false,
+  panelW: 392,
+  railOn: true,
+  pages: [],
+  deleting: null,
+  pw: 794, ph: 1123,                 // 页面尺寸（可改）
+  m: { x: 74, y: 74, r: 74, b: 66 }, // 版心边距
+  reveal: 0,                         // 当前页已显示的步进项数量（运行模式）
+  loading: false                     // 正在载入文件（此时不标记未保存）
+};
+
+const $ = (s) => document.querySelector(s);
+const stage = $("#stage");
+const rail = $("#rail");
+const wrap = $("#wrap");
+const feed = $("#feed");
+const input = $("#input");
+const toastEl = $("#toast");
+let FS_MEDIA = null; // 当前在应用内全屏的媒体块（见 enterAppFullscreen）
+
+/* ═══════════════ 文档内容 ═══════════════ */
+const DOC = [
+  {
+    foot: ["ORDO / 封面", "01"],
+    html: `
+      <div class="eyebrow">ORDO · 第一版</div>
+      <h1 data-text>把一句话，<br>变成一份文件。</h1>
+      <div class="dot-rule"></div>
+      <p class="lead" data-text>它不是一个编辑器。它是一台文档编译器：你给意图，它给出成品，并且能证明这份成品是合格的。</p>
+      <div class="meta">
+        <span>2026</span><span>单文件 .ordo</span><span>可编辑 · 可运行</span>
+      </div>
+      <div class="rule" style="margin-top:120px"></div>
+      <p class="sub" data-text style="max-width:420px">翻开这一页的人，通常先问同一个问题：既然 AI 会写，那还要编辑器干什么。<br>后面四页就是回答。</p>
+    `
+  },
+  {
+    foot: ["ORDO / 它不是编辑器", "02"],
+    html: `
+      <h2 data-text>它不是编辑器</h2>
+      <p data-text>传统办公软件的功能面板，本质是给人手做的补偿：求和是因为人不能心算，拖拽填充是因为手会移动，格式刷是因为人记不住样式。这些按钮补偿的是手，不是脑子。</p>
+      <p data-text>当执笔的变成模型，补偿层就该整层撤掉。所以 ORDO 默认只有一个按钮——<code class="i">编辑</code>。它存在的唯一理由，是让人类随时能亲手改一行字，而不必和 AI 商量。</p>
+      <blockquote data-text>死的全是输入，活的全是约束与证明。
+        <cite>— 设计笔记，第 3 稿</cite>
+      </blockquote>
+      <p data-text>约束负责让成品能交付：分页、断行、图文不遮挡、编号连续。证明负责让你敢交付：出错的地方能被指出来，而不是靠眼睛找。</p>
+    `
+  },
+  {
+    foot: ["ORDO / 形态", "03"],
+    html: `
+      <h2 data-text>一份文件，两种形态</h2>
+      <p data-text>同一份 <code class="i">.ordo</code>，可以当编辑器用，也可以当运行器用。运行模式里没有工具栏、没有侧栏、没有输入框，只剩页面和翻页——像放映，而不是像办公。</p>
+      <table>
+        <tr><th>动作</th><th>编辑器</th><th>运行器</th></tr>
+        <tr><td>编辑</td><td>点亮「编辑」，直接在页面上改</td><td>不可用（这是刻意的）</td></tr>
+        <tr><td>翻页</td><td>点左侧页栏</td><td>方向键 / 空格 / 点击</td></tr>
+        <tr><td>AI 面板</td><td>可拖宽、可收起</td><td>完全隐藏</td></tr>
+        <tr><td>页栏</td><td>常驻</td><td>按 H 显隐</td></tr>
+      </table>
+      <p data-text>形态不是主题，是权限。运行模式把「能改」这件事从界面上拿走，于是它才能被当作成品给别人看。</p>
+    `
+  },
+  {
+    foot: ["ORDO / 媒体", "04"],
+    html: `
+      <h2 data-text>媒体就长在页面上</h2>
+      <p data-text style="max-width:330px">图片和视频不是「插入到段落里」的附件，而是页面上的一个对象：它有位置、有尺寸、有层级。想让它压在文字上，就压在文字上。</p>
+      <p data-text style="max-width:330px">点亮「编辑」之后，媒体块可以拖动、可以拉角改大小。位置和尺寸都会被记进文件。</p>
+      <blockquote data-text style="max-width:330px;margin-top:44px;font-size:17px">一份文件里，图和字只有一种关系：谁在上面。
+        <cite>— 排版笔记</cite>
+      </blockquote>
+      <p data-text style="max-width:330px;color:#9C9C96;font-size:12.5px">右边那块是活的：点一下播放。</p>
+    `
+  },
+  {
+    foot: ["ORDO / 检查", "05"],
+    html: `
+      <h2 data-text>检查器怎么说</h2>
+      <p data-text>每次渲染之后，引擎会量一遍当前页上每个对象的真实坐标，然后跑一组几何规则。它不猜，它量。</p>
+      <ul class="plain">
+        <li data-text data-step>排版溢出——元素超出页面内容区</li>
+        <li data-text data-step>遮挡——两个对象在同一层相交</li>
+        <li data-text data-step>压字——文字行盒被图片或盒子盖住</li>
+        <li data-text data-step>图片放大——显示尺寸超过原始像素</li>
+        <li data-text data-step>孤行、表断、标题落底</li>
+      </ul>
+      <p data-text>在右下角那个小圆点上点一下，或者直接对 AI 说「检查一下」，它会告诉你第几页、哪个对象、偏了多少像素。</p>
+      <blockquote data-text>检查器不是产品，是让产品能交付的那道工序。
+        <cite>— ORDO AI SPEC 07</cite>
+      </blockquote>
+    `
+  }
+];
+
+/* 第 4 页的媒体块 */
+const MEDIA = { page: 3, x: 390, y: 466, w: 326, h: 200 };
+
+/* ═══════════════ 页面几何（尺寸 / 版心） ═══════════════ */
+const PAGE_PRESETS = [
+  { id: "a4", name: "A4 竖版", w: 794, h: 1123 },
+  { id: "a4l", name: "A4 横版", w: 1123, h: 794 },
+  { id: "a5", name: "A5 竖版", w: 559, h: 794 },
+  { id: "a3", name: "A3 竖版", w: 1123, h: 1587 },
+  { id: "16:9", name: "16:9 幻灯片", w: 1280, h: 720 },
+  { id: "4:3", name: "4:3 幻灯片", w: 1024, h: 768 },
+  { id: "1:1", name: "1:1 方形", w: 1000, h: 1000 },
+];
+function contentBox() {
+  return { x: S.m.x, y: S.m.y, w: S.pw - S.m.x - S.m.r, h: S.ph - S.m.y - S.m.b };
+}
+function pagePresetName() {
+  const p = PAGE_PRESETS.find((x) => x.w === S.pw && x.h === S.ph);
+  return p ? p.name : S.pw + "×" + S.ph;
+}
+function pagePresetSize(preset) {
+  const key = String(preset || "").toLowerCase().replace(/\s+/g, "");
+  const map = {
+    a4: [794, 1123], "a4竖": [794, 1123], "a4竖版": [794, 1123], a4portrait: [794, 1123],
+    a4l: [1123, 794], "a4横": [1123, 794], "a4横版": [1123, 794], a4landscape: [1123, 794],
+    a5: [559, 794], a3: [1123, 1587],
+    "16:9": [1280, 720], "16：9": [1280, 720], "16x9": [1280, 720], slide169: [1280, 720],
+    "4:3": [1024, 768], "4：3": [1024, 768], "4x3": [1024, 768], slide43: [1024, 768],
+    "1:1": [1000, 1000], "1：1": [1000, 1000], square: [1000, 1000],
+    "9:16": [720, 1280], "9：16": [720, 1280],
+  };
+  return map[key] || null;
+}
+function setPageSize(w, h, opt) {
+  w = Math.round(Math.min(4000, Math.max(240, Number(w) || 794)));
+  h = Math.round(Math.min(4000, Math.max(240, Number(h) || 1123)));
+  const k = Math.min(w / 794, h / 1123);
+  const lim = (v, mn, mx, d) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(mx, Math.max(mn, n))) : d; };
+  let m;
+  if (opt && opt.margin != null && typeof opt.margin === "object") {
+    const o = opt.margin;
+    m = {
+      x: lim(o.x, 0, 600, Math.round(Math.max(18, 74 * k))), y: lim(o.y, 0, 600, Math.round(Math.max(18, 74 * k))),
+      r: lim(o.r, 0, 600, Math.round(Math.max(18, 74 * k))), b: lim(o.b, 0, 600, Math.round(Math.max(16, 66 * k))),
+    };
+  } else if (opt && opt.margin != null && Number.isFinite(Number(opt.margin))) {
+    const mv = Math.round(Math.min(Math.min(w, h) / 3, Math.max(8, Number(opt.margin))));
+    m = { x: mv, y: mv, r: mv, b: mv };
+  } else {
+    m = {
+      x: Math.round(Math.max(18, 74 * k)), y: Math.round(Math.max(18, 74 * k)),
+      r: Math.round(Math.max(18, 74 * k)), b: Math.round(Math.max(16, 66 * k)),
+    };
+  }
+  S.pw = w; S.ph = h; S.m = m;
+  const r = document.documentElement.style;
+  r.setProperty("--pw", w + "px");
+  r.setProperty("--ph", h + "px");
+  r.setProperty("--my", m.y + "px");
+  r.setProperty("--mb", m.b + "px");
+  r.setProperty("--padx", Math.round(Math.max(18, 78 * k)) + "px");
+  // 媒体块收进新页面之内，避免整个跑到页外
+  S.pages.forEach((p) => p.querySelectorAll("[data-media]").forEach((el) => {
+    const mw = parseFloat(el.style.width) || 0, mh = parseFloat(el.style.height) || 0;
+    el.style.left = Math.min(parseFloat(el.style.left) || 0, Math.max(0, w - mw)) + "px";
+    el.style.top = Math.min(parseFloat(el.style.top) || 0, Math.max(0, h - mh)) + "px";
+  }));
+  buildRail();
+  updateSizeLabel();
+  requestAnimationFrame(fit);
+  setTimeout(fit, 60);
+  if (!S.loading && typeof markDirty === "function") markDirty();
+  refreshDiag(true);
+  return { w, h, margin: m };
+}
+function updateSizeLabel() {
+  const el = $("#stSize");
+  if (el) el.textContent = pagePresetName() + " · " + S.pw + "×" + S.ph;
+  const menu = $("#szMenu");
+  if (menu) menu.querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.w) === S.pw && Number(b.dataset.h) === S.ph));
+}
+function buildSizeMenu() {
+  const menu = $("#szMenu");
+  menu.innerHTML = '<h5>页面尺寸 / 比例</h5>';
+  PAGE_PRESETS.forEach((p) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.w = String(p.w); b.dataset.h = String(p.h);
+    b.innerHTML = p.name + "<span>" + p.w + " × " + p.h + "</span>";
+    b.addEventListener("click", () => { setPageSize(p.w, p.h); menu.classList.remove("on"); toast("页面尺寸：" + p.name + " · " + p.w + "×" + p.h); });
+    menu.appendChild(b);
+  });
+  updateSizeLabel();
+}
+
+/* ═══════════════ 页内步进（[data-step]，运行模式点一下出一项） ═══════════════ */
+function pageSteps(pageEl) {
+  return pageEl ? [...pageEl.querySelectorAll(".pbody [data-step]")] : [];
+}
+function normalizeSteps(pageEl) {
+  pageSteps(pageEl).forEach((el, i) => el.setAttribute("data-step", String(i + 1)));
+}
+function applyReveal(pageEl, n) {
+  const els = pageSteps(pageEl);
+  const c = Math.max(0, Math.min(els.length, n));
+  els.forEach((el, i) => el.classList.toggle("shown", i < c));
+  if (pageEl === S.pages[S.page]) S.reveal = c;
+  syncSteps();
+}
+function syncSteps() {
+  const c = S.pages[S.page] ? pageSteps(S.pages[S.page]).length : 0;
+  const info = $("#stepinfo");
+  if (info) info.textContent = c ? "本页 " + S.reveal + " / " + c + " 步" : "";
+  const st = $("#stSteps");
+  if (st) st.textContent = c ? "步进 " + S.reveal + "/" + c : "";
+  if (typeof syncRunNav === "function") syncRunNav();
+}
+/* 运行模式：先逐步揭示本页步进项，全部显示后再翻页 */
+function advance() {
+  if (S.mode === "run") {
+    const els = pageSteps(S.pages[S.page]);
+    if (S.reveal < els.length) { applyReveal(S.pages[S.page], S.reveal + 1); return "step"; }
+  }
+  if (S.page < S.pages.length - 1) { goto(S.page + 1); return "page"; }
+  return "end";
+}
+function retreat() {
+  if (S.mode === "run" && S.reveal > 0) { applyReveal(S.pages[S.page], S.reveal - 1); return "step"; }
+  if (S.page > 0) {
+    goto(S.page - 1);
+    const els = pageSteps(S.pages[S.page]);
+    if (S.mode === "run" && els.length) applyReveal(S.pages[S.page], els.length); // 回退到上一页时先看它的完成态
+    return "page";
+  }
+  return "start";
+}
+
+/* ═══════════════ 渲染 ═══════════════ */
+function renderPages() {
+  const frag = document.createDocumentFragment();
+  DOC.forEach((p, i) => {
+    const el = document.createElement("div");
+    el.className = "page";
+    el.dataset.idx = String(i);
+    el.style.display = i === S.page ? "block" : "none";
+    el.innerHTML = '<div class="pbody">' + p.html + "</div>";
+    normalizeSteps(el);
+    frag.appendChild(el);
+    S.pages.push(el);
+  });
+  wrap.appendChild(frag);
+
+  insertMedia(MEDIA, false);
+  ensureBlockIds();
+  document.querySelectorAll("#wrap [data-text]").forEach((n) => {
+    n.setAttribute("spellcheck", "false");
+  });
+}
+
+/* ═══════════════ 动态文档（AI 可新建 / 增删页 / 写内容） ═══════════════ */
+const BLANK_PAGE_HTML = '<p data-text><br></p>';
+
+function makePageEl(page) {
+  const el = document.createElement("div");
+  el.className = "page";
+  el.style.display = "none";
+  // 页脚行（ORDO / 文档名）已按需求移除，只渲染正文
+  el.innerHTML = '<div class="pbody">' + (page.html || BLANK_PAGE_HTML) + "</div>";
+  el.querySelectorAll("[data-text]").forEach((n) => n.setAttribute("spellcheck", "false"));
+  hydrateMedia(el);
+  hydrateComponents(el);
+  ensureBlockIds(el);
+  normalizeSteps(el);
+  return el;
+}
+
+function renumberPages() {
+  // 页脚行已移除，页码只在状态栏 / 页栏里显示；这里同步每页在 DOM 里的序号（data-idx），供选中/引用/右键使用
+  S.pages.forEach((p, i) => { p.dataset.idx = String(i); });
+}
+
+function rebindEditing() {
+  if (!document.body.classList.contains("editing")) return;
+  document.querySelectorAll("#wrap [data-text]").forEach((n) => {
+    n.setAttribute("contenteditable", "true");
+    n.setAttribute("spellcheck", "false");
+  });
+}
+
+/* 文档结构变了之后：重建两条页栏、重编号、按需重新绑定编辑，并停到 target 页 */
+function rebuildAfterDocChange(target) {
+  buildRail();
+  buildRunRail();
+  renumberPages();
+  rebindEditing();
+  const n = Math.max(0, Math.min(S.pages.length - 1, target == null ? S.page : target));
+  S.page = -1;
+  goto(n);
+  requestAnimationFrame(fit);
+  setTimeout(fit, 80);
+}
+
+function mediaKindOf(m) {
+  if (m.kind === "video" || m.kind === "image" || m.kind === "audio" || m.kind === "placeholder") return m.kind;
+  if (!m.src) return "placeholder";
+  if (/^data:image\//i.test(m.src) || /\.(png|jpe?g|gif|webp|svg|bmp|avif)(\?|#|$)/i.test(m.src)) return "image";
+  if (/^data:audio\//i.test(m.src) || /\.(mp3|m4a|wav|aac|flac|ogg)(\?|#|$)/i.test(m.src)) return "audio";
+  return "video";
+}
+function mediaBaseName(p) {
+  const t = String(p || "").split(/[?#]/)[0];
+  const b = t.substring(t.lastIndexOf("/") + 1);
+  if (/^data:/i.test(t)) return "";
+  try { return decodeURIComponent(b); } catch { return b; }
+}
+function mediaUrl(u) {
+  const raw = String(u || "");
+  if (/^(data:|https?:|file:|blob:)/i.test(raw)) return raw;
+  if (raw.startsWith("/")) return "file://" + raw.split("/").map((s) => encodeURIComponent(s)).join("/");
+  return raw;
+}
+/* Chromium 的媒体管线会拒绝 data: URL（报 "Media load rejected by URL safety check"）；
+   给 <video>/<audio> 播放前先把内嵌的 data URL 转成 blob: URL */
+function toPlayableUrl(src) {
+  const raw = String(src || "");
+  if (/^data:/i.test(raw)) {
+    try {
+      const m = raw.match(/^data:([^;,]*)((?:;[^,]*)*?),(.*)$/s);
+      if (m && /;base64/i.test(m[2])) {
+        const bin = atob(m[3].replace(/\s+/g, ""));
+        const len = bin.length;
+        const buf = new Uint8Array(len);
+        for (let i = 0; i < len; i++) buf[i] = bin.charCodeAt(i);
+        return Promise.resolve(URL.createObjectURL(new Blob([buf], { type: m[1] || "application/octet-stream" })));
+      }
+    } catch {}
+    return fetch(raw).then((r) => r.blob()).then((b) => URL.createObjectURL(b)).catch(() => raw);
+  }
+  return Promise.resolve(mediaUrl(raw));
+}
+function fmtDur(sec) {
+  if (!Number.isFinite(sec) || sec <= 0) return "";
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+}
+
+/* 按 dataset（data-kind / data-src / data-name / data-dur / data-poster）把媒体块内部画出来；加载已保存文档时也走这里 */
+const MICON_PLAY = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.6v8.8L10.4 6z"/></svg>';
+const MICON_PAUSE = '<svg viewBox="0 0 12 12" fill="currentColor"><rect x="2.4" y="1.6" width="2.8" height="8.8" rx=".8"/><rect x="6.8" y="1.6" width="2.8" height="8.8" rx=".8"/></svg>';
+const MICON_FS = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 4.4V1.8h2.6M7.6 1.8h2.6v2.6M10.2 7.6v2.6H7.6M4.4 10.2H1.8V7.6"/></svg>';
+const MICON_FS_EXIT = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 1.8v2.8H1.8M7.4 1.8v2.8h2.8M10.2 7.4H7.4v2.8M1.8 7.4h2.8v2.8"/></svg>';
+
+function fillMedia(el) {
+  const kind = el.dataset.kind || "placeholder";
+  const src = el.dataset.src || "";
+  const name = el.dataset.name || (kind === "placeholder" ? "REEL / 概念片" : mediaBaseName(src) || (kind === "image" ? "图片" : "媒体"));
+  const dur = el.dataset.dur || "";
+  if (kind === "placeholder") {
+    el.innerHTML = `
+      <div class="poster"></div>
+      <div class="glyph"><i></i></div>
+      <div class="bar"></div>
+      <div class="cap"><span>${escapeHtml(name)}</span><span class="dur">${escapeHtml(dur || "04:12")}</span></div>
+      <div class="grip"></div>`;
+    return;
+  }
+  if (!src) {
+    el.dataset.kind = "placeholder";
+    return fillMedia(el);
+  }
+  if (kind === "image") {
+    el.innerHTML = `
+      <img class="mimg" src="${escapeHtml(mediaUrl(src))}" alt="${escapeHtml(name)}" draggable="false">
+      <div class="mcenter"><div class="glyph"><i></i></div></div>
+      <div class="merr">图片无法显示</div>
+      <div class="grip"></div>`;
+    const img = el.querySelector("img");
+    const err = el.querySelector(".merr");
+    if (img) {
+      img.addEventListener("error", () => { if (err) err.style.display = "flex"; el.classList.add("broken"); });
+      img.addEventListener("load", () => { el.classList.remove("broken"); if (err) err.style.display = "none"; });
+    }
+    el.querySelector(".mcenter").addEventListener("click", (e) => {
+      if (document.body.classList.contains("editing")) return;
+      e.stopPropagation();
+      toggleMediaFullscreen(el);
+    });
+    return;
+  }
+  if (kind === "audio") {
+    el.innerHTML = `
+      <div class="poster"></div>
+      <audio class="maud" controls preload="metadata"></audio>
+      <div class="merr">音频无法播放</div>
+      <div class="cap" style="bottom:48px"><span>${escapeHtml(name)}</span><span class="dur">${escapeHtml(dur)}</span></div>
+      <div class="grip"></div>`;
+    const a = el.querySelector("audio");
+    const err = el.querySelector(".merr");
+    const durEl = el.querySelector(".dur");
+    if (a) {
+      a.addEventListener("loadedmetadata", () => { const t = fmtDur(a.duration); if (t && durEl) durEl.textContent = t; });
+      a.addEventListener("error", () => { if (err) err.style.display = "flex"; el.classList.add("broken"); });
+      if (el._playUrl && String(el._playUrl).startsWith("blob:")) { try { URL.revokeObjectURL(el._playUrl); } catch {} }
+      toPlayableUrl(src).then((u) => { if (!a.isConnected) return; el._playUrl = u; a.src = u; });
+    }
+    return;
+  }
+
+  /* 视频：封面（首帧截图）+ 播放 / 进度条 / 全屏 */
+  const poster = el.dataset.poster || "";
+  el.innerHTML = `
+    <div class="mstage">
+      ${poster ? `<img class="mcover" src="${escapeHtml(poster)}" alt="" draggable="false">` : `<div class="poster"></div>`}
+      <video class="mvid" preload="auto" playsinline webkit-playsinline></video>
+    </div>
+    <div class="mcenter"><div class="glyph"><i></i></div></div>
+    <div class="mctrl">
+      <button class="mb mplay" type="button" title="播放 / 暂停" aria-label="播放 / 暂停">${MICON_PLAY}</button>
+      <input class="mseek" type="range" min="0" max="1000" value="0" step="1" aria-label="播放进度">
+      <span class="mtime">0:00</span>
+      <button class="mb mfs" type="button" title="全屏播放" aria-label="全屏播放">${MICON_FS}</button>
+    </div>
+    <div class="merr">无法播放这个视频（文件缺失，或编码不受支持，如 HEVC/AV1）</div>
+    <div class="grip"></div>`;
+
+  const v = el.querySelector("video");
+  if (el._playUrl && String(el._playUrl).startsWith("blob:")) { try { URL.revokeObjectURL(el._playUrl); } catch {} }
+  // data: URL 不能直接喂给 <video>（Chromium 媒体安全策略会拒绝），统一转 blob: URL 再赋给 src
+  toPlayableUrl(src).then((u) => { if (!v.isConnected) return; el._playUrl = u; v.src = u; try { v.load(); } catch {} });
+  const err = el.querySelector(".merr");
+  const playBtn = el.querySelector(".mplay");
+  const fsBtn = el.querySelector(".mfs");
+  const seek = el.querySelector(".mseek");
+  const timeEl = el.querySelector(".mtime");
+  const durEl = el.querySelector(".dur");
+  let ticking = false;
+  const setTime = (cur, total) => {
+    timeEl.textContent = fmtDur(cur || 0) + " / " + fmtDur(total || 0);
+    if (durEl && fmtDur(total)) durEl.textContent = fmtDur(total);
+  };
+  setTime(0, Number(el.dataset.durSec) || 0);
+
+  function togglePlay() {
+    if (document.body.classList.contains("editing")) return;
+    if (v.paused || v.ended) {
+      v.play().catch(() => {});
+    } else {
+      v.pause();
+    }
+  }
+  el._togglePlay = togglePlay;
+
+  if (playBtn) playBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePlay(); });
+  el.querySelector(".mcenter").addEventListener("click", (e) => {
+    if (document.body.classList.contains("editing")) return;
+    e.stopPropagation();
+    togglePlay();
+  });
+  v.addEventListener("click", (e) => {
+    if (document.body.classList.contains("editing")) return;
+    e.stopPropagation();
+    togglePlay();
+  });
+  v.addEventListener("dblclick", (e) => {
+    if (document.body.classList.contains("editing")) return;
+    e.stopPropagation(); e.preventDefault();
+    toggleMediaFullscreen(el);
+  });
+  if (fsBtn) fsBtn.addEventListener("click", (e) => {
+    e.stopPropagation(); e.preventDefault();
+    toggleMediaFullscreen(el, v);
+  });
+  seek.addEventListener("input", () => {
+    if (!Number.isFinite(v.duration) || v.duration <= 0) return;
+    v.currentTime = (Number(seek.value) / 1000) * v.duration;
+    setTime(v.currentTime, v.duration);
+  });
+  seek.addEventListener("click", (e) => e.stopPropagation());
+  v.addEventListener("loadedmetadata", () => {
+    const t = fmtDur(v.duration);
+    if (t) el.dataset.dur = t;
+    setTime(v.currentTime, v.duration);
+  });
+  v.addEventListener("timeupdate", () => {
+    if (!Number.isFinite(v.duration) || v.duration <= 0) return;
+    if (!seeking) seek.value = String(Math.round((v.currentTime / v.duration) * 1000));
+    setTime(v.currentTime, v.duration);
+  });
+  let seeking = false;
+  seek.addEventListener("mousedown", () => { seeking = true; });
+  document.addEventListener("mouseup", () => { seeking = false; });
+  v.addEventListener("play", () => {
+    el.classList.add("is-playing"); el.classList.remove("playing");
+    if (playBtn) playBtn.innerHTML = MICON_PAUSE;
+    if (playBtn) playBtn.title = "暂停";
+  });
+  v.addEventListener("pause", () => {
+    el.classList.remove("is-playing");
+    if (playBtn) playBtn.innerHTML = MICON_PLAY;
+    if (playBtn) playBtn.title = "播放";
+  });
+  v.addEventListener("ended", () => {
+    el.classList.remove("is-playing");
+    if (playBtn) playBtn.innerHTML = MICON_PLAY;
+    seek.value = "1000";
+  });
+  v.addEventListener("error", () => { if (err) err.style.display = "flex"; el.classList.add("broken"); });
+}
+
+/* 应用内全屏：不调用系统全屏 API（requestFullscreen / webkitEnterFullscreen），
+   而是把媒体块临时挂到 body 下的 .fs-scrim 遮罩里铺满 ORDO 窗口；右上角有明确的「退出全屏」文字按钮，Esc 也可退出 */
+function _fsSetBtn(el, on) {
+  const b = el.querySelector(".mfs");
+  if (!b) return;
+  b.title = on ? "退出全屏" : "全屏播放";
+  b.setAttribute("aria-label", on ? "退出全屏" : "全屏播放");
+  b.innerHTML = on ? MICON_FS_EXIT : MICON_FS;
+}
+function _fsRestorePlayback(el, st) {
+  if (!el || !st) return;
+  const apply = (recheck) => {
+    if (!el.isConnected) return;
+    const v = el.querySelector("video");
+    const a = el.querySelector("audio");
+    try {
+      if (v) {
+        if (st.t > 0.05 && (!recheck || Math.abs(v.currentTime - st.t) > 0.35)) v.currentTime = st.t;
+        if (st.playing && v.paused) v.play().catch(() => {});
+      }
+    } catch {}
+    try {
+      if (a) {
+        if (st.at > 0.05 && (!recheck || Math.abs(a.currentTime - st.at) > 0.35)) a.currentTime = st.at;
+        if (st.aPlaying && a.paused) a.play().catch(() => {});
+      }
+    } catch {}
+  };
+  // 元素在 DOM 里挪动后 Chromium 会重新加载媒体：先立即尝试，再在加载完成后补一次（只修正被冲回 0 的进度）
+  setTimeout(() => apply(false), 0);
+  setTimeout(() => apply(true), 160);
+  setTimeout(() => apply(true), 420);
+}
+function enterAppFullscreen(el) {
+  if (!el || FS_MEDIA === el) return;
+  if (FS_MEDIA) exitAppFullscreen(true);
+  const v = el.querySelector("video");
+  const a = el.querySelector("audio");
+  const st = { t: v ? v.currentTime : 0, playing: !!(v && !v.paused && !v.ended), at: a ? a.currentTime : 0, aPlaying: !!(a && !a.paused) };
+  const home = { parent: el.parentElement, next: el.nextSibling };
+  const ph = document.createComment("ordo-fs");
+  if (home.next) home.parent.insertBefore(ph, home.next); else home.parent.appendChild(ph);
+  el._fsHome = home; el._fsPh = ph; el._fsState = st;
+
+  const scrim = document.createElement("div");
+  scrim.className = "fs-scrim";
+  scrim.id = "fsScrim";
+  const exit = document.createElement("button");
+  exit.type = "button";
+  exit.className = "fs-exit";
+  exit.textContent = "退出全屏";
+  exit.title = "退出全屏（Esc）";
+  exit.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); exitAppFullscreen(); });
+  // 遮罩上的空白点击不穿透到页面
+  scrim.addEventListener("click", (e) => e.stopPropagation());
+  scrim.appendChild(exit);
+
+  el.classList.add("app-fs");
+  _fsSetBtn(el, true);
+  scrim.appendChild(el);
+  document.body.appendChild(scrim);
+  document.body.classList.add("media-fs");
+  FS_MEDIA = el;
+  _fsRestorePlayback(el, st);
+}
+function exitAppFullscreen(silent) {
+  const el = FS_MEDIA;
+  FS_MEDIA = null;
+  document.body.classList.remove("media-fs");
+  document.querySelectorAll(".fs-scrim").forEach((s) => s.remove());
+  if (!el) return;
+  const st = el._fsState || null;
+  const home = el._fsHome;
+  const ph = el._fsPh;
+  el.classList.remove("app-fs");
+  _fsSetBtn(el, false);
+  if (home && home.parent && home.parent.isConnected) {
+    if (ph && ph.parentElement === home.parent) home.parent.insertBefore(el, ph);
+    else if (home.next && home.next.parentElement === home.parent) home.parent.insertBefore(el, home.next);
+    else home.parent.appendChild(el);
+  }
+  if (ph && ph.parentElement) ph.remove();
+  el._fsHome = null; el._fsPh = null; el._fsState = null;
+  if (!silent) _fsRestorePlayback(el, st);
+}
+
+/* 切换应用内全屏（el 为 .media 媒体块；vEl 参数保留兼容） */
+function toggleMediaFullscreen(el, vEl) {
+  if (!el) return;
+  if (FS_MEDIA === el) { exitAppFullscreen(); return; }
+  if (FS_MEDIA) exitAppFullscreen(true);
+  enterAppFullscreen(el);
+}
+/* 应用内全屏期间接管键盘：Esc 先退出全屏（不退出运行模式 / 不打断对话）；空格切换播放、方向键不翻页 */
+document.addEventListener("keydown", (e) => {
+  if (!document.body.classList.contains("media-fs") || !FS_MEDIA) return;
+  if (e.key === "Escape") {
+    e.preventDefault(); e.stopImmediatePropagation();
+    exitAppFullscreen();
+    return;
+  }
+  if (e.key === " " || e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "Enter") {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (e.key === " " || e.key === "Enter") {
+      if (typeof FS_MEDIA._togglePlay === "function") FS_MEDIA._togglePlay();
+    }
+  }
+}, true);
+
+/* 运行 / 编辑模式下媒体的表现：进入文字编辑时暂停视频并禁用交互，方便拖动排版 */
+function syncMediaMode() {
+  const editing = document.body.classList.contains("editing");
+  document.querySelectorAll("#wrap .media").forEach((el) => {
+    const v = el.querySelector("video");
+    if (v && editing) { try { v.pause(); } catch {} }
+    const a = el.querySelector("audio");
+    if (a && editing) { try { a.pause(); } catch {} }
+  });
+}
+
+function insertMedia(m, animate) {
+  const page = S.pages[m.page];
+  if (!page) return null;
+  const el = document.createElement("div");
+  el.className = "media";
+  el.dataset.media = "1";
+  el.dataset.mediaId = m.mediaId || genId("m");
+  el.dataset.blockId = m.blockId || genId("b");
+  const kind = mediaKindOf(m);
+  el.dataset.kind = kind;
+  if (m.src) el.dataset.src = String(m.src);
+  if (m.kind && (m.kind === "video" || m.kind === "image" || m.kind === "audio")) el.dataset.kind = m.kind;
+  if (m.name) el.dataset.name = String(m.name);
+  else if (m.src && kind !== "placeholder") el.dataset.name = mediaBaseName(m.src) || (kind === "image" ? "图片" : kind === "audio" ? "音频" : "视频");
+  if (m.dur) el.dataset.dur = String(m.dur);
+  if (m.poster) el.dataset.poster = String(m.poster);
+  el.style.cssText = `left:${m.x}px;top:${m.y}px;width:${m.w}px;height:${m.h}px`;
+  fillMedia(el);
+  page.querySelector(".pbody").appendChild(el);
+  if (!S.loading && typeof markDirty === "function") markDirty();
+  if (animate) el.animate(
+    [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+    { duration: 340, easing: "cubic-bezier(.2,.7,.2,1)" }
+  );
+  bindMedia(el);
+  syncMediaMode();
+  return el;
+}
+
+/* 打开保存过的文档时：把 .pbody 里已有的 [data-media] 重新接上媒体与交互 */
+function hydrateMedia(root) {
+  root.querySelectorAll("[data-media]").forEach((el) => {
+    if (!el.dataset.mediaId) el.dataset.mediaId = genId("m");
+    if (!el.dataset.blockId) el.dataset.blockId = genId("b");
+    el.classList.remove("broken", "selected");
+    fillMedia(el);
+    bindMedia(el);
+  });
+}
+
+function bindMedia(el) {
+  if (el._ordoBound) return;
+  el._ordoBound = true;
+  el.addEventListener("click", (e) => {
+    if (e.target.classList.contains("grip")) return;
+    if (document.body.classList.contains("editing")) return;
+    if (e.target.closest("video,audio")) return; // 真实媒体：交给原生控件
+    if (el.dataset.kind && el.dataset.kind !== "placeholder") return;
+    el.classList.toggle("playing");
+  });
+
+  el.addEventListener("mousedown", (e) => {
+    if (e.target.classList.contains("grip")) return;
+    if (typeof selectElementForAI === "function") selectElementForAI(el);
+    if (!document.body.classList.contains("editing")) return;
+    e.preventDefault();
+    const sx = e.clientX, sy = e.clientY;
+    const ox = parseFloat(el.style.left), oy = parseFloat(el.style.top);
+    const k = scale();
+    function mv(ev) {
+      el.style.left = Math.max(0, ox + (ev.clientX - sx) / k) + "px";
+      el.style.top = Math.max(0, oy + (ev.clientY - sy) / k) + "px";
+    }
+    function up() {
+      document.removeEventListener("mousemove", mv);
+      document.removeEventListener("mouseup", up);
+      if (typeof refreshDiag === "function") refreshDiag(true);
+      if (typeof markDirty === "function") markDirty();
+    }
+    document.addEventListener("mousemove", mv);
+    document.addEventListener("mouseup", up);
+  });
+
+  const grip = el.querySelector(".grip");
+  if (grip) bindGrip(el, grip, 120, 80);
+}
+
+/* ═══════════════ 稳定块 id / 媒体 id / 组件 id ═══════════════ */
+let _idSeq = 0;
+function genId(prefix) {
+  _idSeq++;
+  return prefix + "_" + Date.now().toString(36).slice(-4) + _idSeq.toString(36) + Math.random().toString(36).slice(2, 5);
+}
+
+/* 给页面的每个顶层块补 data-block-id；媒体补 data-media-id；组件补 data-comp-id */
+function ensureBlockIds(root) {
+  const pages = root ? [root] : S.pages;
+  pages.forEach((pageEl, pi) => {
+    if (!pageEl) return;
+    const idx = Number.isFinite(Number(pageEl.dataset.idx)) ? Number(pageEl.dataset.idx) : (root ? pi : S.page);
+    const body = pageEl.querySelector(".pbody");
+    if (!body) return;
+    [...body.children].forEach((el, i) => {
+      if (!el.dataset.blockId) el.dataset.blockId = "b_" + (idx + 1) + "_" + (i + 1) + "_" + Math.random().toString(36).slice(2, 5);
+      if (el.hasAttribute("data-media") && !el.dataset.mediaId) el.dataset.mediaId = genId("m");
+      if (el.hasAttribute("data-component") && !el.dataset.compId) el.dataset.compId = genId("c");
+    });
+  });
+}
+
+/* 缩略图用的干净 HTML：不把内嵌媒体 / 组件的 data-* 与大段内容复制进页栏，避免预览区加载脚本或拖慢 */
+function thumbnailBodyHtml(pageEl) {
+  const c = pageEl.querySelector(".pbody").cloneNode(true);
+  c.querySelectorAll("[data-media],[data-component]").forEach((m) => {
+    m.innerHTML = "";
+    m.removeAttribute("data-html");
+    m.removeAttribute("data-src");
+    m.removeAttribute("data-poster");
+  });
+  c.querySelectorAll(".shown").forEach((n) => n.classList.remove("shown"));
+  return c.innerHTML;
+}
+
+/* ═══════════════ HTML 交互组件（沙盒 iframe 小窗） ═══════════════ */
+function componentShellHtml(el) {
+  const raw = el.dataset.html || "";
+  const scroll = el.dataset.scroll || "inner";
+  const overflow = scroll === "none" ? "overflow:hidden;" : "overflow:auto;";
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+    'html,body{margin:0;padding:0;background:transparent;}' +
+    'body{font-family:"PingFang SC","Microsoft YaHei UI","Noto Sans CJK SC",system-ui,-apple-system,sans-serif;color:#141414;' + overflow + '}' +
+    '::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:rgba(20,20,20,.18);border-radius:8px}' +
+    '::-webkit-scrollbar-track{background:transparent}' +
+    '</style></head><body>' + raw +
+    '<script>(function(){function send(){try{parent.postMessage({type:"ordo:resize",h:Math.max(document.documentElement.scrollHeight,document.body?document.body.scrollHeight:0)},"*")}catch(e){}}' +
+    'window.addEventListener("load",send);setTimeout(send,80);if(window.ResizeObserver){try{var ro=new ResizeObserver(send);ro.observe(document.documentElement);if(document.body)ro.observe(document.body);}catch(e){}}' +
+    'window.addEventListener("click",function(){setTimeout(send,60)},true);' +
+    '})();<\/script></body></html>';
+}
+
+function fillComponent(el) {
+  const html = el.dataset.html || "";
+  const interactive = el.dataset.interactive !== "0";
+  el.innerHTML = '<iframe class="ciframe" referrerpolicy="no-referrer" scrolling="auto" title="' + escapeHtml(el.dataset.title || "HTML 组件") + '"></iframe><div class="grip"></div>';
+  const f = el.querySelector(".ciframe");
+  if (!f) return;
+  const sandbox = interactive ? "allow-scripts allow-forms allow-modals allow-popups" : "";
+  f.setAttribute("sandbox", sandbox);
+  if (interactive) f.srcdoc = componentShellHtml(el);
+  const grip = el.querySelector(".grip");
+  if (grip) bindGrip(el, grip, 80, 40);
+}
+
+function bindComponent(el) {
+  if (el._ordoBound) return;
+  el._ordoBound = true;
+  el.addEventListener("mousedown", (e) => {
+    if (e.target.classList.contains("grip")) return;
+    if (typeof selectElementForAI === "function") selectElementForAI(el);
+    if (!document.body.classList.contains("editing")) return;
+    const sx = e.clientX, sy = e.clientY;
+    const ox = parseFloat(el.style.left) || 0, oy = parseFloat(el.style.top) || 0;
+    const k = scale();
+    function mv(ev) {
+      el.style.left = Math.max(0, ox + (ev.clientX - sx) / k) + "px";
+      el.style.top = Math.max(0, oy + (ev.clientY - sy) / k) + "px";
+    }
+    function up() {
+      document.removeEventListener("mousemove", mv);
+      document.removeEventListener("mouseup", up);
+      if (typeof refreshDiag === "function") refreshDiag(true);
+      if (typeof markDirty === "function") markDirty();
+    }
+    document.addEventListener("mousemove", mv);
+    document.addEventListener("mouseup", up);
+  });
+}
+
+function bindGrip(el, grip, minW, minH) {
+  grip.addEventListener("mousedown", (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const sx = e.clientX, sy = e.clientY;
+    const ow = parseFloat(el.style.width) || minW, oh = parseFloat(el.style.height) || minH;
+    const k = scale();
+    function mv(ev) {
+      el.style.width = Math.max(minW, ow + (ev.clientX - sx) / k) + "px";
+      el.style.height = Math.max(minH, oh + (ev.clientY - sy) / k) + "px";
+    }
+    function up() {
+      document.removeEventListener("mousemove", mv);
+      document.removeEventListener("mouseup", up);
+      if (typeof refreshDiag === "function") refreshDiag(true);
+      if (typeof markDirty === "function") markDirty();
+    }
+    document.addEventListener("mousemove", mv);
+    document.addEventListener("mouseup", up);
+  });
+}
+
+function hydrateComponents(root) {
+  root.querySelectorAll("[data-component]").forEach((el) => {
+    if (!el.dataset.compId) el.dataset.compId = genId("c");
+    fillComponent(el);
+    bindComponent(el);
+  });
+}
+
+function insertComponent(c, animate) {
+  const page = S.pages[c.page];
+  if (!page) return null;
+  const el = document.createElement("div");
+  el.className = "component";
+  el.dataset.component = "1";
+  el.dataset.kind = "html";
+  el.dataset.compId = c.compId || genId("c");
+  el.dataset.blockId = c.blockId || genId("b");
+  el.dataset.html = String(c.html || "");
+  el.dataset.title = String(c.title || "HTML 组件");
+  el.dataset.frame = c.frame === "card" ? "card" : "none";
+  el.dataset.scroll = c.scroll === "none" ? "none" : "inner";
+  el.dataset.interactive = c.interactive === false || c.interactive === "0" ? "0" : "1";
+  el.style.cssText = "left:" + c.x + "px;top:" + c.y + "px;width:" + c.w + "px;height:" + c.h + "px";
+  fillComponent(el);
+  page.querySelector(".pbody").appendChild(el);
+  bindComponent(el);
+  if (!S.loading && typeof markDirty === "function") markDirty();
+  if (animate) el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 340, easing: "cubic-bezier(.2,.7,.2,1)" });
+  return el;
+}
+
+/* 组件内部页面高度变化（scroll:none 自适应）→ 自动改组件高度 */
+window.addEventListener("message", (e) => {
+  const d = e.data;
+  if (!d || typeof d !== "object" || d.type !== "ordo:resize") return;
+  const frames = [...document.querySelectorAll("#wrap .component")];
+  const el = frames.find((c) => { const f = c.querySelector(".ciframe"); return f && f.contentWindow === e.source; });
+  if (!el) return;
+  if ((el.dataset.scroll || "inner") === "inner") return;
+  const h = Math.min(2000, Math.max(40, Math.round(Number(d.h) || 0)));
+  if (h && Math.abs((parseFloat(el.style.height) || 0) - h) > 2) el.style.height = h + "px";
+});
+
+/* ═══════════════ 缩放 ═══════════════ */
+function scale() {
+  const s = parseFloat(getComputedStyle(stage).getPropertyValue("--s")) || 1;
+  return s;
+}
+function fit() {
+  const runMode = document.body.classList.contains("run");
+  // 两种模式都顶格：不留内边距、顶到最上，竖向页面上下紧贴视口
+  // 编辑模式缩放下限 = 适应窗口（即顶格状态），不能缩得比窗口还小
+  const w = Math.max(1, stage.clientWidth);
+  const h = Math.max(1, stage.clientHeight);
+  const base = Math.min(w / S.pw, h / S.ph);
+  let s;
+  if (runMode) {
+    s = Math.min(base, 8);
+  } else {
+    const z = Math.max(1, Math.min(4, Number(S.zoom) > 0 ? Number(S.zoom) : 1));
+    S.zoom = z;
+    s = Math.min(base * z, base * 4);
+  }
+  s = Math.floor(s * 10000) / 10000; // 向下取整一点，避免出现 1px 滚动条
+  stage.style.setProperty("--s", s.toFixed(4));
+  const zv = document.getElementById("zoomVal");
+  if (zv) zv.textContent = Math.round(s * 100) + "%";
+  const zo = document.getElementById("zoomOut");
+  if (zo) zo.disabled = !runMode && S.zoom <= 1;
+  $("#progress").style.width = ((S.page + 1) / S.pages.length * 100) + "%";
+}
+
+/* ═══════════════ 编辑视图缩放（运行模式始终顶满，不受影响） ═══════════════ */
+function setZoom(z) {
+  if (S.mode === "run") return;
+  const nz = Math.max(1, Math.min(4, Number(z) || 1));
+  const oldW = Math.max(1, stage.scrollWidth), oldH = Math.max(1, stage.scrollHeight);
+  const rx = (stage.scrollLeft + stage.clientWidth / 2) / oldW;
+  const ry = (stage.scrollTop + stage.clientHeight / 2) / oldH;
+  S.zoom = nz;
+  fit();
+  stage.scrollLeft = Math.max(0, rx * stage.scrollWidth - stage.clientWidth / 2);
+  stage.scrollTop = Math.max(0, ry * stage.scrollHeight - stage.clientHeight / 2);
+}
+function zoomBy(f) {
+  if (S.mode === "run") return;
+  const nz = Math.max(1, Math.min(4, (Number(S.zoom) || 1) * f));
+  setZoom(nz);
+}
+function zoomReset() { setZoom(1); }
+
+/* ═══════════════ 页栏 ═══════════════ */
+function buildRail() {
+  rail.innerHTML = "";
+  const ts = 126 / S.pw;                      // 缩略图缩放：宽固定 126
+  const th = Math.round(S.ph * ts);
+  S.pages.forEach((p, i) => {
+    const t = document.createElement("div");
+    t.className = "th" + (i === S.page ? " on" : "");
+    t.innerHTML = '<div class="sheet" style="height:' + th + 'px"><div style="position:relative;width:' + S.pw + "px;height:" + S.ph + "px;transform:scale(" + ts.toFixed(5) + ');transform-origin:top left">' +
+      '<div class="pbody">' + thumbnailBodyHtml(p) + "</div></div></div>" +
+      '<div class="no">' + String(i + 1).padStart(2, "0") + "</div>";
+    t.addEventListener("click", () => goto(i));
+    rail.appendChild(t);
+  });
+  const add = document.createElement("button");
+  add.type = "button";
+  add.id = "railAdd";
+  add.className = "railadd";
+  add.title = "新建页（在当前页后面）";
+  add.textContent = "＋";
+  add.setAttribute("aria-label", "新建页");
+  add.addEventListener("click", () => addBlankPageAfterCurrent());
+  rail.appendChild(add);
+}
+
+/* 人手动新建页面：在当前页后面插一页空白页并跳过去 */
+function addBlankPageAfterCurrent() {
+  const base = ($("#fname").textContent || "未命名.ordo").replace(/\.ordo$/i, "");
+  const el = makePageEl({ html: BLANK_PAGE_HTML, foot: ["ORDO / " + base, ""] });
+  const at = S.page + 1;
+  if (at >= S.pages.length) wrap.appendChild(el);
+  else wrap.insertBefore(el, S.pages[at]);
+  S.pages.splice(at, 0, el);
+  if (typeof markDirty === "function") markDirty();
+  rebuildAfterDocChange(at);
+  if (typeof toast === "function") toast("已新建第 " + (at + 1) + " 页");
+  return at;
+}
+
+/* ═══════════════ 导航 ═══════════════ */
+function buildRunRail() {
+  const r = $("#runrail");
+  r.innerHTML = "";
+  // 页栏最顶上：纯文字「退出」按钮（无图标 / 无边框 / 无底色）
+  const ex = document.createElement("button");
+  ex.type = "button";
+  ex.className = "runexit";
+  ex.textContent = "退出";
+  ex.title = "退出播放模式（Esc）";
+  ex.addEventListener("click", (e) => { e.stopPropagation(); setMode("edit"); });
+  r.appendChild(ex);
+  // 页号列表：限高可滚动，隐藏滚动条
+  const list = document.createElement("div");
+  list.className = "rpages";
+  list.id = "runPages";
+  S.pages.forEach((_, i) => {
+    const s = document.createElement("span");
+    s.className = "rpage";
+    s.textContent = String(i + 1).padStart(2, "0");
+    s.addEventListener("click", () => { goto(i); idleHint(); });
+    list.appendChild(s);
+  });
+  r.appendChild(list);
+  // 页号列表下方：▲ 上一页 / ▼ 下一页（纯文字箭头，无边框无底色）
+  const nav = document.createElement("div");
+  nav.className = "rnav";
+  const triUp = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 10.6 L8 4.8 L12.4 10.6 Z" fill="currentColor" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  const triDown = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.6 5.4 L8 11.2 L12.4 5.4 Z" fill="currentColor" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  const prevB = document.createElement("button");
+  prevB.type = "button"; prevB.id = "runPrev"; prevB.innerHTML = triUp;
+  prevB.title = "上一页 / 收起一步（←）";
+  prevB.setAttribute("aria-label", "上一页");
+  prevB.addEventListener("click", (e) => { e.stopPropagation(); retreat(); idleHint(); });
+  const nextB = document.createElement("button");
+  nextB.type = "button"; nextB.id = "runNext"; nextB.innerHTML = triDown;
+  nextB.title = "下一页 / 显示下一项（→ 或 空格）";
+  nextB.setAttribute("aria-label", "下一页");
+  nextB.addEventListener("click", (e) => { e.stopPropagation(); advance(); idleHint(); });
+  nav.appendChild(prevB); nav.appendChild(nextB);
+  r.appendChild(nav);
+}
+
+function syncLabels() {
+  const a = String(S.page + 1).padStart(2, "0");
+  const b = String(S.pages.length).padStart(2, "0");
+  $("#stPage").textContent = a + " / " + b;
+  $("#pager").textContent = a + " / " + b;
+  $("#progress").style.width = ((S.page + 1) / S.pages.length * 100) + "%";
+  document.querySelectorAll("#runrail .rpage").forEach((s, k) => s.classList.toggle("on", k === S.page));
+  const on = document.querySelector("#runrail .rpage.on");
+  if (on && on.scrollIntoView) { try { on.scrollIntoView({ block: "nearest" }); } catch {} }
+  syncSteps();
+}
+
+/* 左侧翻页按钮的可用状态 */
+function syncRunNav() {
+  const prevB = document.getElementById("runPrev");
+  const nextB = document.getElementById("runNext");
+  if (prevB) prevB.disabled = S.page <= 0 && S.reveal <= 0;
+  if (nextB) {
+    const steps = S.pages[S.page] ? pageSteps(S.pages[S.page]).length : 0;
+    nextB.disabled = S.page >= S.pages.length - 1 && S.reveal >= steps;
+  }
+}
+
+function goto(i) {
+  const n = Math.max(0, Math.min(S.pages.length - 1, i));
+  if (n === S.page) { syncLabels(); return; }
+  if (FS_MEDIA) exitAppFullscreen(true);
+  S.page = n;
+  S.reveal = 0;
+  S.pages.forEach((p, k) => {
+    p.style.display = k === n ? "block" : "none";
+    if (k === n) { p.classList.remove("in"); void p.offsetWidth; p.classList.add("in"); }
+    else p.querySelectorAll("video,audio").forEach((m) => { try { m.pause(); } catch {} });
+  });
+  document.querySelectorAll(".th").forEach((t, k) => t.classList.toggle("on", k === n));
+  applyReveal(S.pages[n], 0);
+  syncLabels();
+  stage.scrollTop = 0;
+  refreshDiag(true);
+}
+function next() { if (S.page < S.pages.length - 1) goto(S.page + 1); }
+function prev() { if (S.page > 0) goto(S.page - 1); }
+
+/* ═══════════════ 模式 ═══════════════ */
+function setMode(m) {
+  if (FS_MEDIA) exitAppFullscreen(true);
+  S.mode = m;
+  const run = m === "run";
+  document.body.classList.toggle("run", run);
+  if (!run) document.querySelectorAll("#wrap .media video, #wrap .media audio").forEach((v) => { try { v.pause(); } catch {} });
+  if (run) {
+    setEditing(false, true);
+    document.body.classList.remove("panel-off");
+    document.body.classList.remove("no-runrail");
+    S.reveal = 0;
+    if (S.pages[S.page]) applyReveal(S.pages[S.page], 0); // 放映从这一页的初始状态开始
+  }
+  $("#stMode").textContent = run ? "运行" : "编辑";
+  if (typeof syncMediaMode === "function") syncMediaMode();
+  requestAnimationFrame(() => { fit(); });
+  idleHint();
+}
+
+let idleT = null;
+function idleHint() {
+  document.body.classList.remove("idle");
+  clearTimeout(idleT);
+  idleT = setTimeout(() => document.body.classList.add("idle"), 2600);
+}
+
+/* ═══════════════ 编辑 ═══════════════ */
+function setEditing(on, silent) {
+  const was = S.editing;
+  S.editing = on;
+  document.body.classList.toggle("editing", on);
+  $("#btnEdit").setAttribute("aria-pressed", on ? "true" : "false");
+  document.querySelectorAll("#wrap [data-text]").forEach((n) => {
+    if (on) {
+      n.setAttribute("contenteditable", "true");
+    } else {
+      n.removeAttribute("contenteditable");
+      n.blur();
+    }
+  });
+  if (on) {
+    $('#toast').classList.remove('on');
+  } else if (!silent && was) {
+    toast("编辑已关闭。");
+  }
+  if (typeof syncMediaMode === "function") syncMediaMode();
+}
+
+/* ═══════════════ 面板 ═══════════════ */
+function togglePanel(force) {
+  const off = typeof force === "boolean" ? !force : !document.body.classList.contains("panel-off");
+  document.body.classList.toggle("panel-off", off);
+  requestAnimationFrame(fit);
+  setTimeout(fit, 300);
+}
+
+/* ═══════════════ 检查器（真实测量） ═══════════════ */
+/* 页面坐标系：一切测量都以 A4 的 96dpi 像素为基准，和缩放无关 */
+function pageSpace(pageEl) {
+  const r = pageEl.getBoundingClientRect();
+  return { k: r.width / S.pw || 1, left: r.left, top: r.top };
+}
+
+function check() {
+  const pageEl = S.pages[S.page];
+  if (!pageEl) return [];
+  const pbody = pageEl.querySelector(".pbody");
+  const { k, left, top } = pageSpace(pageEl);
+  const W = S.pw, H = S.ph;
+  const M = S.m;   // 版心
+  const out = [];
+
+  const toPage = (r) => ({
+    x: (r.left - left) / k, y: (r.top - top) / k,
+    w: r.width / k, h: r.height / k
+  });
+
+  // 1. 媒体块 vs 版心
+  const media = [...pbody.querySelectorAll("[data-media]")].map((el) => ({
+    el,
+    x: parseFloat(el.style.left) || 0,
+    y: parseFloat(el.style.top) || 0,
+    w: parseFloat(el.style.width) || 0,
+    h: parseFloat(el.style.height) || 0
+  }));
+
+  media.forEach((m) => {
+    const over = [];
+    if (m.x < M.x - 0.5) over.push("左");
+    if (m.y < M.y - 0.5) over.push("上");
+    if (m.x + m.w > W - M.r + 0.5) over.push("右");
+    if (m.y + m.h > H - M.b + 0.5) over.push("下");
+    if (over.length) {
+      out.push({
+        rule: "overflow",
+        msg: "媒体块超出了页面版心（" + over.join("、") + "）",
+        detail: `对象 [${Math.round(m.x)}, ${Math.round(m.y)}, ${Math.round(m.w)}×${Math.round(m.h)}]　版心 [${M.x}, ${M.y}, ${W - M.x - M.r}×${H - M.y - M.b}]`
+      });
+    }
+  });
+
+  // 1b. 媒体块 vs 媒体块
+  for (let i = 0; i < media.length; i++) {
+    for (let j = i + 1; j < media.length; j++) {
+      const a = media[i], b = media[j];
+      const ix = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+      const iy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+      if (ix > 1 && iy > 1) {
+        out.push({
+          rule: "overlap",
+          msg: "两个媒体块互相重叠（重叠 " + Math.round(ix) + "×" + Math.round(iy) + "px）",
+          detail: "A [" + Math.round(a.x) + ", " + Math.round(a.y) + ", " + Math.round(a.w) + "×" + Math.round(a.h) + "]　B [" + Math.round(b.x) + ", " + Math.round(b.y) + ", " + Math.round(b.w) + "×" + Math.round(b.h) + "]"
+        });
+      }
+    }
+  }
+
+  // 2. 媒体块 vs 文字行盒（Range 级，精确到每一行）
+  const textEls = [...pbody.querySelectorAll("p, h1, h2, blockquote, li, td, th, .meta, .eyebrow, .sub")];
+  media.forEach((m) => {
+    const pad = 2;
+    const mx0 = m.x - pad, my0 = m.y - pad, mx1 = m.x + m.w + pad, my1 = m.y + m.h + pad;
+    let worst = null;
+
+    textEls.forEach((el) => {
+      if (m.el.contains(el)) return;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()];
+      rects.forEach((r) => {
+        if (r.width < 2 || r.height < 2) return;
+        const t = toPage(r);
+        // 行盒含半行距，去掉上下留白，只算真正有墨的那一截
+        const inset = t.h * 0.2;
+        const ty = t.y + inset, th = t.h - inset * 2;
+        const ix = Math.max(0, Math.min(mx1, t.x + t.w) - Math.max(mx0, t.x));
+        const iy = Math.max(0, Math.min(my1, ty + th) - Math.max(my0, ty));
+        if (ix < 4 || iy < 3) return;
+        const area = ix * iy;
+        if (!worst || area > worst.area) worst = { area, ix, iy, tag: el.tagName.toLowerCase(), y: ty };
+      });
+    });
+
+    if (worst) {
+      out.push({
+        rule: "occlusion",
+        msg: "媒体块压住了文字（" + worst.tag + " 内一行，重叠 " + Math.round(worst.ix) + "×" + Math.round(worst.iy) + "px）",
+        detail: "压住面积 " + Math.round(worst.area) + "px²　对象位于 [" + Math.round(m.x) + ", " + Math.round(m.y) + "]"
+      });
+    }
+  });
+
+  // 3. 内容被裁掉（版心装不下）
+  if (pbody.scrollHeight > pbody.clientHeight + 1) {
+    out.push({
+      rule: "clipped",
+      msg: "这一页的内容超出了版心，底部被裁掉",
+      detail: "内容高 " + Math.round((pbody.scrollHeight - pbody.clientHeight) / 1) + "px 溢出（scrollHeight " + pbody.scrollHeight + " / " + pbody.clientHeight + "）"
+    });
+  }
+
+  // 4. 图片被放大超过 1.5 倍
+  pageEl.querySelectorAll("img").forEach((img) => {
+    if (img.naturalWidth && img.offsetWidth > img.naturalWidth * 1.5) {
+      out.push({
+        rule: "upscale",
+        msg: "图片被放大超过 1.5 倍，会糊",
+        detail: "显示 " + img.offsetWidth + "px / 原始 " + img.naturalWidth + "px"
+      });
+    }
+  });
+
+  return out;
+}
+
+function refreshDiag(silent) {
+  if (!S.pages.length || !S.pages[S.page]) return;
+  const f = check();
+  const dot = $("#diag");
+  const bad = f.length > 0;
+  dot.classList.toggle("bad", bad);
+  $("#diagTxt").textContent = bad ? f.length + " 处几何问题" : "无问题";
+  $("#ctx").textContent = "第 " + String(S.page + 1).padStart(2, "0") + " 页 · " + (bad ? f.length + " 处问题" : "干净");
+  $("#pop").innerHTML = bad
+    ? '<h5>LAYOUT REPORT · 第 ' + (S.page + 1) + ' 页</h5>' +
+      f.map((x) => '<div class="f"><b>' + x.rule + '</b>　' + x.msg + '<br>' + x.detail + "</div>").join("")
+    : '<h5>LAYOUT REPORT</h5><div class="ok">这一页没有发现溢出、遮挡或放大。检查器量的是真实坐标，不是截图。</div>';
+}
+
+/* ═══════════════ AI 面板 ═══════════════ */
+/* 在版心内找一个不压字、不越界的落点：网格搜索，按移动距离从近到远 */
+function autoPlace(el) {
+  const W = S.pw, H = S.ph, MX = S.m.x, MY = S.m.y, MB = S.m.b;
+  const w = parseFloat(el.style.width), h = parseFloat(el.style.height);
+  const x0 = parseFloat(el.style.left), y0 = parseFloat(el.style.top);
+  const maxX = W - MX - w, maxY = H - MB - h;
+  if (maxX < MX || maxY < MY) return { ok: false, tries: 0, x: x0, y: y0 };
+
+  const cands = [];
+  for (let dy = 0; dy <= maxY - MY; dy += 28) {
+    for (const dx of [0, -28, 28, -56, 56, -84, 84, -112, 112]) {
+      const x = Math.min(maxX, Math.max(MX, x0 + dx));
+      const y = Math.min(maxY, MY + dy);
+      cands.push({ x, y, cost: Math.abs(x - x0) + Math.abs(y - y0) });
+    }
+  }
+  cands.sort((a, b) => a.cost - b.cost);
+
+  let tries = 0;
+  for (const c of cands) {
+    tries++;
+    el.style.left = c.x + "px";
+    el.style.top = c.y + "px";
+    if (!check().length) return { ok: true, tries, x: c.x, y: c.y };
+  }
+  el.style.left = x0 + "px";
+  el.style.top = y0 + "px";
+  return { ok: false, tries, x: x0, y: y0 };
+}
+/* 对话区跟随滚动：只有用户本来就停在底部时才自动跟随；用户往上拉去翻历史时不拽回来 */
+let feedPinned = true;
+if (feed) {
+  feed.addEventListener("scroll", () => {
+    feedPinned = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48;
+  }, { passive: true });
+}
+function scrollFeed(force) {
+  if (!feed) return;
+  if (force) feedPinned = true;
+  if (feedPinned) feed.scrollTop = feed.scrollHeight;
+}
+function pushMsg(who, text, tools) {
+  const m = document.createElement("div");
+  m.className = "msg " + (who === "user" ? "user" : "ai");
+  const label = who === "user" ? "你" : "";
+  m.innerHTML = (label ? '<div class="who">' + label + "</div>" : "") +
+    '<div class="body">' + text + "</div>" +
+    (tools || []).map((t) => '<div class="tool">' + t + "</div>").join("");
+  feed.appendChild(m);
+  if (who === "user") scrollFeed(true); else scrollFeed();
+  return m;
+}
+
+function pushActions(list) {
+  const m = document.createElement("div");
+  m.className = "msg";
+  m.innerHTML = '<div class="acts">' +
+    list.map((a, i) => '<button class="act" data-i="' + i + '">' + a + "</button>").join("") +
+    "</div>";
+  m.querySelectorAll(".act").forEach((b) => {
+    b.addEventListener("click", () => {
+      send(b.textContent);
+      m.remove();
+    });
+  });
+  feed.appendChild(m);
+  scrollFeed();
+}
+
+function toolLine(name, args, result) {
+  return "<b>▸</b> ordo." + name + "(" + args + ")\n  " + result;
+}
+
+function reply(text, tools) {
+  const m = pushMsg("ai", text, tools);
+  m.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "none" }],
+    { duration: 260, easing: "ease-out" });
+}
+
+/* 工具集：这就是 MCP server 要暴露的那几个 */
+const T = {
+  goto: (n) => { goto(n - 1); return "ok · 第 " + n + " 页"; },
+  next: () => { next(); return "ok · 第 " + (S.page + 1) + " 页"; },
+  prev: () => { prev(); return "ok · 第 " + (S.page + 1) + " 页"; },
+  setMode: (m) => { setMode(m); return "ok · " + (m === "run" ? "运行" : "编辑") + "模式"; },
+  edit: (on) => { setEditing(on); return "ok · 编辑 " + (on ? "开" : "关"); },
+  panel: (on) => { togglePanel(on); return "ok · 面板 " + (on ? "展开" : "收起"); },
+  insertMedia: () => {
+    const w = Math.min(320, contentBox().w), h = Math.min(190, contentBox().h);
+    insertMedia({ page: S.page, x: Math.round((S.pw - w) / 2), y: Math.round(S.ph * 0.52), w, h }, true);
+    return "ok · 已插入媒体块 " + w + "×" + h;
+  },
+  check: () => {
+    const f = check();
+    return f.length ? "发现 " + f.length + " 处问题" : "无问题";
+  }
+};
+
+/* 简易意图解析：真机上这一段换成模型 + 工具调用 */
+function understand(q) {
+  const s = q.replace(/\s/g, "");
+  if (/下一步|步进|下一行|点一下出/.test(s)) return { t: "step" };
+  const sz = s.match(/(16[:：]9|4[:：]3|1[:：]1|横版|横屏|横版|竖版)/i);
+  if (sz) return { t: "size", k: sz[1] };
+  if (/下一页|下一张|翻页|换一页/.test(s)) return { t: "next" };
+  if (/上一页|上一张|回退/.test(s)) return { t: "prev" };
+  const p = s.match(/第(\d+)页|翻到(\d+)/);
+  if (p) return { t: "goto", n: Number(p[1] || p[2]) };
+  if (/运行|演示|放映|播放模式/.test(s)) return { t: "mode", m: "run" };
+  if (/编辑模式|回到编辑/.test(s)) return { t: "mode", m: "edit" };
+  if (/收起|隐藏面板/.test(s)) return { t: "panel", on: false };
+  if (/展开|打开面板/.test(s)) return { t: "panel", on: true };
+  if (/检查|诊断|遮挡|溢出|有问题吗/.test(s)) return { t: "check" };
+  if (/插入|加.{0,3}(图|视频|媒体)/.test(s)) return { t: "media" };
+  if (/编辑|可以编辑/.test(s)) return { t: "edit", on: true };
+  if (/放大|大一点/.test(s)) return { t: "grow" };
+  if (/缩小|小一点/.test(s)) return { t: "shrink" };
+  if (/挪|移开|避开|让开/.test(s)) return { t: "nudge" };
+  return { t: "unknown" };
+}
+
+function pushThinking() {
+  const m = document.createElement("div");
+  m.className = "msg thinking";
+  m.innerHTML = '<div class="body">正在读取当前页的坐标 <span class="dots"><span></span><span></span><span></span></span></div>';
+  feed.appendChild(m);
+  scrollFeed();
+  return m;
+}
+
+function sendOffline(text) {
+  const q = (text || "").trim();
+  if (!q) return;
+  pushMsg("user", escapeHtml(q));
+  input.value = "";
+  const it = understand(q);
+  const thinking = pushThinking();
+
+  setTimeout(() => {
+    thinking.remove();
+    switch (it.t) {
+      case "next":
+        reply("翻到下一页。", [toolLine("goto", "page: " + Math.min(S.pages.length, S.page + 2), T.next())]);
+        break;
+      case "prev":
+        reply("回到上一页。", [toolLine("goto", "page: " + Math.max(1, S.page), T.prev())]);
+        break;
+      case "step": {
+        const r = advance();
+        const tot = pageSteps(S.pages[S.page]).length;
+        reply(r === "step" ? "出来了一项（本页 " + S.reveal + " / " + tot + "）。" : (r === "page" ? "本页已经全部显示，翻到下一页。" : "已经是最后一步了。"),
+          [toolLine("step", 'action: "next"', "ok · " + S.reveal + "/" + tot)]);
+        break;
+      }
+      case "size": {
+        const map = { "16:9": [1280, 720], "16：9": [1280, 720], "4:3": [1024, 768], "4：3": [1024, 768], "1:1": [1000, 1000], "1：1": [1000, 1000] };
+        let w = S.pw, h = S.ph;
+        if (map[it.k]) { w = map[it.k][0]; h = map[it.k][1]; }
+        else if (/横/.test(it.k)) { w = Math.max(S.pw, S.ph); h = Math.min(S.pw, S.ph); }
+        else if (/竖/.test(it.k)) { h = Math.max(S.pw, S.ph); w = Math.min(S.pw, S.ph); }
+        setPageSize(w, h);
+        reply("页面改成 " + w + "×" + h + " 了，版心和检查器也跟着换算了。", [toolLine("setPageSize", "w: " + w + ", h: " + h, "ok · " + pagePresetName())]);
+        break;
+      }
+      case "goto":
+        reply("好，跳到第 " + it.n + " 页。", [toolLine("goto", "page: " + it.n, T.goto(it.n))]);
+        break;
+      case "mode":
+        reply(it.m === "run"
+          ? "进入运行模式。界面上的编辑能力已经收起来了——成品就该这样给人看。"
+          : "回到编辑模式。",
+          [toolLine("setMode", "mode: \"" + it.m + "\"", T.setMode(it.m))]);
+        break;
+      case "panel":
+        reply(it.on ? "面板已展开。" : "面板收起了，按 ⌥H 随时叫回来。",
+          [toolLine("togglePanel", "open: " + it.on, T.panel(it.on))]);
+        break;
+      case "edit":
+        reply("编辑已开启。直接点页面上任意一段，光标就在那儿。", [toolLine("setEdit", "on: true", T.edit(true))]);
+        break;
+      case "media":
+        reply("插进来了。点亮「编辑」之后可以拖它、拉角改大小。", [
+          toolLine("insertMedia", "page: " + (S.page + 1) + ", w: 320, h: 190", T.insertMedia())
+        ]);
+        setTimeout(() => refreshDiag(false), 380);
+        break;
+      case "grow":
+      case "shrink": {
+        const m = S.pages[S.page].querySelector("[data-media]");
+        if (!m) { reply("这一页没有媒体块。需要我先插一个吗？"); break; }
+        const k = it.t === "grow" ? 1.18 : 0.85;
+        m.style.width = parseFloat(m.style.width) * k + "px";
+        m.style.height = parseFloat(m.style.height) * k + "px";
+        const f = check();
+        reply("尺寸调好了。", [
+          toolLine("resizeMedia", "scale: " + k, "ok · 现在 " + Math.round(m.offsetWidth) + "×" + Math.round(m.offsetHeight)),
+          toolLine("check", "", f.length ? "发现 " + f.length + " 处问题" : "无问题")
+        ]);
+        refreshDiag(false);
+        break;
+      }
+      case "nudge": {
+        const m = S.pages[S.page].querySelector("[data-media]");
+        if (!m) { reply("这一页没有媒体块可以挪。要我先插一个吗？"); break; }
+        const x0 = parseFloat(m.style.left), y0 = parseFloat(m.style.top);
+        const r = autoPlace(m);
+        const f = check();
+        reply(
+          r.ok
+            ? "挪开了。现在这一页没有遮挡，也没有越出页边距。"
+            : "在版心范围内找不到一个完全不压字的位置，得先把它缩小一点。",
+          [
+            toolLine("placeMedia", "find: first clear slot, tries: " + r.tries,
+              r.ok ? "ok · [" + Math.round(r.x) + ", " + Math.round(r.y) + "]" : "no fit"),
+            toolLine("check", "page: " + (S.page + 1), f.length ? "仍有问题 " + f.length + " 处" : "无问题")
+          ]
+        );
+        if (f.length) pushActions(["缩小媒体块", "再检查一次"]);
+        refreshDiag(false);
+        break;
+      }
+      case "check": {
+        const f = check();
+        if (!f.length) {
+          reply("这一页干净：没有溢出，没有遮挡，也没有图片被放大。", [toolLine("check", "page: " + (S.page + 1), "无问题")]);
+        } else {
+          reply(
+            "量到 " + f.length + " 处，都在第 " + (S.page + 1) + " 页：<br>" +
+            f.map((x) => "· <b>" + x.rule + "</b>　" + x.msg + "（" + x.detail + "）").join("<br>"),
+            [toolLine("check", "page: " + (S.page + 1), "发现 " + f.length + " 处问题")]
+          );
+          pushActions(["把媒体块往左下挪一点", "缩小媒体块", "换一页看看"]);
+        }
+        refreshDiag(false);
+        break;
+      }
+      default:
+        reply(
+          "还没连上模型，离线模式只会执行这几类操作。点右上角「未连接」填入 API 地址和 API Key，我就能听懂人话了。<br><br>" +
+          "离线可以试：翻到第 4 页 / 检查一下 / 插入一个媒体块 / 进入运行模式。",
+          [toolLine("resolve", "intent", "no match")]
+        );
+        pushActions(["检查一下", "翻到第 4 页", "进入运行模式"]);
+    }
+  }, 260);
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ═══════════════ 事件 ═══════════════ */
+$("#btnEdit").addEventListener("click", () => setEditing(!S.editing));
+$("#btnPanelOff").addEventListener("click", () => togglePanel(false));
+$("#panelOpen").addEventListener("click", () => togglePanel(true));
+$("#btnRun").addEventListener("click", () => setMode("run"));
+$("#btnSpec").addEventListener("click", () => $("#spec").classList.add("on"));
+$("#btnSpecClose").addEventListener("click", () => $("#spec").classList.remove("on"));
+
+$("#diag").addEventListener("click", () => $("#pop").classList.toggle("on"));
+$("#pop").addEventListener("click", (e) => e.stopPropagation());
+$("#stSize").addEventListener("click", (e) => { e.stopPropagation(); $("#pop").classList.remove("on"); $("#szMenu").classList.toggle("on"); });
+$("#stSize").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#szMenu").classList.toggle("on"); } });
+$("#szMenu").addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("click", (e) => {
+  if (!e.target.closest("#diag")) $("#pop").classList.remove("on");
+  if (!e.target.closest("#stSize")) $("#szMenu").classList.remove("on");
+});
+
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); }
+});
+input.addEventListener("keyup", (e) => { if (e.key === "Escape") input.blur(); });
+
+/* 面板拖宽 */
+(function () {
+  const rz = $("#resizer");
+  let dragging = false;
+  rz.addEventListener("mousedown", (e) => {
+    e.preventDefault(); dragging = true;
+    document.body.style.cursor = "col-resize";
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const w = Math.max(320, Math.min(680, window.innerWidth - e.clientX));
+    S.panelW = w;
+    document.documentElement.style.setProperty("--panel", w + "px");
+    fit();
+  });
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.cursor = "";
+  });
+})();
+
+/* 快捷键 */
+document.addEventListener("keydown", (e) => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName) ||
+    document.activeElement.isContentEditable;
+
+  const run = S.mode === "run";
+
+  const cm = document.getElementById("ctxMenu");
+  if (e.key === "Escape" && cm && cm.classList.contains("on")) { e.preventDefault(); closeCtxMenu(); return; }
+
+  if (!typing && !run && (e.key === "Delete" || e.key === "Backspace")) {
+    const selEl = selectedEl();
+    if (selEl) { e.preventDefault(); removeElement(selEl); return; }
+  }
+
+  if (e.key === "Escape") {
+    if (run) { setMode("edit"); return; }
+    if (document.body.classList.contains("editing")) { setEditing(false); return; }
+    if ($("#spec").classList.contains("on")) { $("#spec").classList.remove("on"); return; }
+  }
+
+  if (e.altKey && (e.key === "h" || e.key === "H")) {
+    e.preventDefault(); togglePanel(); return;
+  }
+
+  if (run) {
+    if (typing) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " || e.key === "j") {
+      e.preventDefault(); advance(); idleHint();
+    } else if (e.key === "ArrowLeft" || e.key === "PageUp" || e.key === "k") {
+      e.preventDefault(); retreat(); idleHint();
+    } else if (e.key === "Enter") {
+      e.preventDefault(); advance(); idleHint();
+    } else if (e.key === "h" || e.key === "H") {
+      const off = document.body.classList.toggle("no-runrail");
+      toast(off ? "页栏隐藏" : "页栏显示");
+      idleHint();
+    } else if (e.key === "f" || e.key === "F") {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+    }
+    return;
+  }
+
+  if (typing) return;
+  if (e.metaKey || e.ctrlKey) {
+    if (e.key === "=" || e.key === "+") { e.preventDefault(); zoomBy(1.15); return; }
+    if (e.key === "-" || e.key === "_") { e.preventDefault(); zoomBy(1 / 1.15); return; }
+    if (e.key === "0") { e.preventDefault(); zoomReset(); return; }
+  }
+  if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); next(); }
+  if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); prev(); }
+  if (e.key === "Enter" && !e.metaKey) { setMode("run"); }
+});
+
+/* ═══════════════ 选区 / 选中元素（告诉 AI 用户选的是哪一块） ═══════════════ */
+function selectElementForAI(el) {
+  document.querySelectorAll("#wrap .selected").forEach((n) => n.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  const pg = el && el.closest(".page");
+  S.sel = el ? {
+    page: pg ? pageIndexOf(pg) + 1 : S.page + 1,
+    blockIds: [el.dataset.blockId || ""].filter(Boolean),
+    mediaId: el.dataset.mediaId || undefined,
+    compId: el.dataset.compId || undefined,
+    kind: el.hasAttribute("data-media") ? "media" : "component",
+    text: "",
+  } : null;
+}
+function selectedEl() {
+  return document.querySelector("#wrap .selected");
+}
+
+/* 元素描述：给「引用到对话」与删除提示用 */
+function pageIndexOf(pg) {
+  if (!pg) return S.page;
+  let i = S.pages.indexOf(pg);
+  if (i < 0) i = [...document.querySelectorAll("#wrap .page")].indexOf(pg);
+  return i < 0 ? S.page : i;
+}
+
+function describeRef(el) {
+  const pg = el.closest("#wrap .page");
+  const pi = pageIndexOf(pg);
+  ensureBlockIds(pg || undefined);
+  const base = { page: pi + 1, blockId: el.dataset.blockId || "" };
+  if (el.hasAttribute("data-media")) {
+    const k = el.dataset.kind || "placeholder";
+    const kl = k === "video" ? "视频" : k === "image" ? "图片" : k === "audio" ? "音频" : "媒体占位";
+    const name = el.dataset.name || kl;
+    return { ...base, kind: "media", mediaId: el.dataset.mediaId || "", kindLabel: kl, name,
+      rect: { x: Math.round(parseFloat(el.style.left) || 0), y: Math.round(parseFloat(el.style.top) || 0), w: Math.round(parseFloat(el.style.width) || 0), h: Math.round(parseFloat(el.style.height) || 0) },
+      label: "第 " + (pi + 1) + " 页 · " + kl + " · " + name };
+  }
+  if (el.hasAttribute("data-component")) {
+    const name = el.dataset.title || "HTML 组件";
+    return { ...base, kind: "component", compId: el.dataset.compId || "", name, kindLabel: "HTML 组件",
+      rect: { x: Math.round(parseFloat(el.style.left) || 0), y: Math.round(parseFloat(el.style.top) || 0), w: Math.round(parseFloat(el.style.width) || 0), h: Math.round(parseFloat(el.style.height) || 0) },
+      label: "第 " + (pi + 1) + " 页 · HTML 组件 · " + name };
+  }
+  const tag = el.tagName.toLowerCase();
+  const kl = /^h[1-4]$/.test(tag) ? "标题" : tag === "table" ? "表格" : tag === "ul" || tag === "ol" ? "列表" : tag === "pre" ? "代码块" : tag === "blockquote" ? "引用" : "段落";
+  const txt = (el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+  return { ...base, kind: "block", kindLabel: kl, name: txt.slice(0, 24), text: txt.slice(0, 160),
+    label: "第 " + (pi + 1) + " 页 · " + kl + (txt ? " · " + txt.slice(0, 18) : "") };
+}
+
+function removeElement(el) {
+  if (!el || !el.parentElement) return false;
+  const pg = el.closest("#wrap .page");
+  if (!pg) return false;
+  const pi = pageIndexOf(pg);
+  const ref = describeRef(el);
+  el.remove();
+  document.querySelectorAll("#wrap .selected").forEach((n) => n.classList.remove("selected"));
+  S.sel = null;
+  if (typeof removeChatRefsFor === "function") removeChatRefsFor(ref);
+  if (typeof afterBlockChange === "function") afterBlockChange(pi);
+  else {
+    if (typeof markDirty === "function") markDirty();
+    if (typeof refreshDiag === "function") refreshDiag(true);
+  }
+  if (typeof toast === "function") toast("已删除 " + (ref.kind === "media" ? "媒体" : ref.kind === "component" ? "HTML 组件" : ref.kindLabel) + (ref.kind === "block" ? "" : " · " + (ref.name || "")));
+  return true;
+}
+
+/* 右键菜单：引用到对话 / 删除元素 */
+function closeCtxMenu() {
+  const cm = document.getElementById("ctxMenu");
+  if (cm) cm.classList.remove("on");
+}
+function openCtxMenu(x, y, el) {
+  const cm = document.getElementById("ctxMenu");
+  if (!cm) return;
+  const ref = describeRef(el);
+  const items = [
+    { label: "引用到对话", hint: "让 AI 知道说的是这个", fn: () => { if (typeof addChatRef === "function") addChatRef(ref, el); } },
+    { label: "删除元素", hint: "Delete", danger: true, fn: () => removeElement(el) },
+  ];
+  cm.innerHTML = "";
+  for (const it of items) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "ctxitem" + (it.danger ? " danger" : "");
+    b.innerHTML = "<span>" + escapeHtml(it.label) + "</span><i>" + escapeHtml(it.hint || "") + "</i>";
+    b.addEventListener("click", (ev) => { ev.stopPropagation(); closeCtxMenu(); it.fn(); });
+    cm.appendChild(b);
+  }
+  cm.classList.add("on");
+  const w = cm.offsetWidth || 184, h = cm.offsetHeight || 84;
+  cm.style.left = Math.max(6, Math.min(window.innerWidth - w - 6, x)) + "px";
+  cm.style.top = Math.max(6, Math.min(window.innerHeight - h - 6, y)) + "px";
+}
+
+/* 消息内容可能是字符串，也可能是 [{type:"text"},{type:"image",dataUrl,name}] 多模态数组 */
+function contentImages(c) {
+  return Array.isArray(c) ? c.filter((p) => p && p.type === "image" && p.dataUrl) : [];
+}
+function contentPlain(c) {
+  if (typeof c === "string") return c;
+  if (Array.isArray(c)) {
+    return c.map((p) => {
+      if (!p || typeof p !== "object") return "";
+      if (p.type === "text") return String(p.text == null ? "" : p.text);
+      if (p.type === "image") return "［图片" + (p.name ? "：" + p.name : "") + "］";
+      return "";
+    }).filter(Boolean).join("\n");
+  }
+  return String(c == null ? "" : c);
+}
+function userMessageHtml(content, refs) {
+  const imgs = contentImages(content);
+  // 已有缩略图时，正文只保留真正的文字（不重复显示 ［图片：xxx］ 占位行）
+  const text = Array.isArray(content)
+    ? content.filter((p) => p && typeof p === "object" && p.type === "text").map((p) => String(p.text == null ? "" : p.text)).join("\n")
+    : String(content == null ? "" : content);
+  let html = "";
+  if (Array.isArray(refs) && refs.length) {
+    html += '<div class="refs">' + refs.map((r) => '<span class="refchip"><span>引用：' + escapeHtml(r.label || ("第 " + r.page + " 页元素")) + "</span></span>").join("") + "</div>";
+  }
+  if (imgs.length) {
+    html += '<div class="imgs">' + imgs.map((im) => '<img src="' + escapeHtml(im.dataUrl) + '" alt="' + escapeHtml(im.name || "图片") + '">').join("") + "</div>";
+  }
+  if (text && text.trim()) html += "<div>" + escapeHtml(text).replace(/\n/g, "<br>") + "</div>";
+  return html;
+}
+function pushVisionMsg(content, label) {
+  const imgs = contentImages(content);
+  const m = document.createElement("div");
+  m.className = "msg ai vision";
+  m.innerHTML = '<div class="who">' + escapeHtml(label || "AI 查看了图片") + '</div>' +
+    '<div class="imgs">' + imgs.map((im) => '<img src="' + escapeHtml(im.dataUrl) + '" alt="' + escapeHtml(im.name || "图片") + '">').join("") + "</div>";
+  feed.appendChild(m);
+  scrollFeed();
+  return m;
+}
+
+document.addEventListener("contextmenu", (e) => {
+  if (S.mode === "run") return;
+  const el = e.target && e.target.closest ? e.target.closest("#wrap .page .pbody > *") : null;
+  if (!el) return;
+  e.preventDefault();
+  if (el.hasAttribute("data-media") || el.hasAttribute("data-component")) selectElementForAI(el);
+  openCtxMenu(e.clientX, e.clientY, el);
+});
+document.addEventListener("mousedown", (e) => {
+  const cm = document.getElementById("ctxMenu");
+  if (cm && cm.classList.contains("on") && !e.target.closest("#ctxMenu")) closeCtxMenu();
+});
+
+function computeSelectionFromRange() {
+  try {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const r = sel.getRangeAt(0);
+    const anchorEl = r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement;
+    const focusEl = r.endContainer.nodeType === 1 ? r.endContainer : r.endContainer.parentElement;
+    const pageEl = anchorEl && anchorEl.closest ? anchorEl.closest("#wrap .page") : null;
+    if (!pageEl) return;
+    const startBlock = anchorEl.closest(".pbody > *");
+    if (!startBlock) return;
+    const endBlock = (focusEl && focusEl.closest(".pbody > *")) || startBlock;
+    const kids = [...pageEl.querySelector(".pbody").children];
+    let a = kids.indexOf(startBlock), b = kids.indexOf(endBlock);
+    if (a < 0) return;
+    if (b < a) { const t = a; a = b; b = t; }
+    const ids = kids.slice(a, b + 1).map((el) => el.dataset.blockId).filter(Boolean);
+    const text = String(sel.toString() || "").replace(/\s+/g, " ").trim().slice(0, 2000);
+    S.sel = { page: pageIndexOf(pageEl) + 1, blockIds: ids, text, kind: "range" };
+  } catch {}
+}
+let _selTimer = null;
+document.addEventListener("selectionchange", () => {
+  clearTimeout(_selTimer);
+  _selTimer = setTimeout(computeSelectionFromRange, 140);
+});
+function getSelectionInfo() {
+  ensureBlockIds();
+  if (S.sel && S.sel.page) {
+    // 校验块仍然存在
+    const pageEl = S.pages[S.sel.page - 1];
+    if (pageEl) {
+      const ids = (S.sel.blockIds || []).filter((id) => pageEl.querySelector('[data-block-id="' + id + '"]'));
+      if (ids.length || S.sel.mediaId || S.sel.compId) return { ...S.sel, blockIds: ids };
+    }
+  }
+  return { page: S.page + 1, blockIds: [], text: "", kind: "none" };
+}
+
+/* 运行模式：点页面（右半 / 任意空白）先步进、再翻页；左半边点击 = 后退一步 / 上一页 */
+stage.addEventListener("click", (e) => {
+  if (S.mode !== "run") {
+    if (!e.target.closest(".media,.component")) { document.querySelectorAll("#wrap .selected").forEach((n) => n.classList.remove("selected")); S.sel = null; }
+    return;
+  }
+  if (e.target.closest(".media,.component")) return;
+  const r = stage.getBoundingClientRect();
+  if (e.clientX - r.left > r.width * 0.22) advance(); else retreat();
+  idleHint();
+});
+
+/* 点击页面空白处进入运行（可选，克制） */
+stage.addEventListener("dblclick", (e) => {
+  if (S.mode === "edit" && !document.body.classList.contains("editing")) setMode("run");
+});
+
+/* toast */
+let toastT = null;
+function toast(t) {
+  toastEl.textContent = t;
+  toastEl.classList.add("on");
+  clearTimeout(toastT);
+  toastT = setTimeout(() => toastEl.classList.remove("on"), 2200);
+}
+
+/* ═══════════════ 启动 ═══════════════ */
+renderPages();
+buildRail();
+buildRunRail();
+buildSizeMenu();
+goto(0);
+syncLabels();
+fit();
+refreshDiag(true);
+
+window.addEventListener("resize", fit);
+
+/* 开场欢迎（只在对话为空时显示；由 app.js 的对话管理调用，避免覆盖已保存的对话） */
+function renderWelcome() {
+  feed.innerHTML = "";
+  pushMsg("ai",
+    "这是一份 <code class='i'>.ordo</code> 文件。左边是页，右边是我。<br><br>" +
+    "你不用找按钮——告诉我你要什么，我来动。编辑是唯一留给你自己的按钮，因为有些话只有你知道该怎么写。");
+  pushActions(["检查一下", "翻到第 4 页", "插入一个媒体块", "进入运行模式"]);
+}
+</script>
+<script src="app.js"></script>
+</body>
+</html>
