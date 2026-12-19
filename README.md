@@ -1,6 +1,7 @@
 # ORDO
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
+[![Format: Apache-2.0](https://img.shields.io/badge/.ordo%20format-Apache--2.0-green.svg)](docs/ORDO-%E6%A0%BC%E5%BC%8F%E8%A7%84%E8%8C%83.md)
 [![Electron](https://img.shields.io/badge/Electron-33-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey.svg)](#跨平台)
 
@@ -272,4 +273,7 @@ ordo-app/
 
 ## 开源协议
 
-本项目以 **GNU General Public License v3.0（GPL-3.0）** 开源，全文见 [LICENSE](LICENSE)。你可以自由使用、修改、分发本软件（包括商用），但分发修改版或衍生作品时必须同样以 GPL-3.0 开源并保留版权声明。
+本项目采用「软件 + 格式」分开授权的双协议：
+
+- **ORDO 软件**（编辑器 / 运行器及其源码、安装包）：**GNU General Public License v3.0（GPL-3.0）**，全文见 [LICENSE](LICENSE)。你可以自由使用、修改、分发本软件（包括商用），但分发修改版或衍生作品时必须同样以 GPL-3.0 开源并保留版权声明。
+- **ORDO 文件格式规范**（`.ordo` 格式定义与示例，见 [docs/ORDO-格式规范.md](docs/ORDO-格式规范.md)）：**Apache License 2.0（Apache-2.0）**，全文见 [LICENSE-APACHE](LICENSE-APACHE)。任何人都可以自由实现 `.ordo` 的读取器、写入器、转换器或生成器（包括闭源商用），只需遵守 Apache-2.0 的署名与声明保留条款。

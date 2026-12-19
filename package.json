@@ -19,7 +19,7 @@
     "electron": "^33.2.0",
     "electron-builder": "^26.18.0"
   },
-  "license": "GPL-3.0-only",
+  "license": "(GPL-3.0-only AND Apache-2.0)",
   "build": {
     "appId": "com.ordo.editor",
     "productName": "ORDO",
