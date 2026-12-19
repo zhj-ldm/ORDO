@@ -229,7 +229,7 @@ function buildStandalone(opts) {
   const o = opts || {};
   const kind = String(o.kind || "");
   const appRoot = o.appRoot || path.join(__dirname, "..");
-  const root = viewerRoot(appRoot);
+  const root = o.viewersRoot || viewerRoot(appRoot);
   const base = safeBase(o.base);
   const docContent = String(o.docContent || "");
   const platform = o.platform || process.platform;

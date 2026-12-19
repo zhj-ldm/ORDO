@@ -11,10 +11,144 @@
     "test:gateway": "node test/gateway.test.js",
     "test:exporters": "node test/exporters.test.js",
     "smoke": "ORDO_SMOKE=1 ORDO_USER_DATA=/tmp/ordo-smoke-data electron .",
-    "viewers": "node scripts/build-viewers.mjs"
+    "viewers": "node scripts/build-viewers.mjs",
+    "dist:mac": "electron-builder --mac dmg --arm64",
+    "dist:win": "electron-builder --win nsis --x64"
   },
   "devDependencies": {
-    "electron": "^33.2.0"
+    "electron": "^33.2.0",
+    "electron-builder": "^26.18.0"
   },
-  "license": "GPL-3.0-only"
+  "license": "GPL-3.0-only",
+  "build": {
+    "appId": "com.ordo.editor",
+    "productName": "ORDO",
+    "copyright": "Copyright © 2026 zhj-ldm",
+    "artifactName": "ORDO-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "src/**/*",
+      "viewer/shim.js",
+      "package.json",
+      "LICENSE",
+      "README.md",
+      "!docs/**",
+      "!test/**",
+      "!launchers/**",
+      "!scripts/**",
+      "!viewers/**",
+      "!build/**",
+      "!dist/**"
+    ],
+    "extraResources": [
+      {
+        "from": "viewers",
+        "to": "viewers",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "ORDO 文档",
+            "CFBundleTypeRole": "Editor",
+            "LSHandlerRank": "Owner",
+            "CFBundleTypeExtensions": [
+              "ordo"
+            ],
+            "LSItemContentTypes": [
+              "com.ordo.document"
+            ]
+          }
+        ],
+        "UTExportedTypeDeclarations": [
+          {
+            "UTTypeIdentifier": "com.ordo.document",
+            "UTTypeDescription": "ORDO 文档",
+            "UTTypeConformsTo": [
+              "public.data",
+              "public.content"
+            ],
+            "UTTypeTagSpecification": {
+              "public.filename-extension": [
+                "ordo"
+              ],
+              "public.mime-type": [
+                "application/x-ordo"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "dmg": {
+      "title": "ORDO ${version}",
+      "window": {
+        "width": 560,
+        "height": 340
+      },
+      "contents": [
+        {
+          "x": 150,
+          "y": 180
+        },
+        {
+          "x": 410,
+          "y": 180,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ORDO"
+    },
+    "fileAssociations": [
+      {
+        "ext": "ordo",
+        "name": "ORDO 文档",
+        "description": "ORDO 文档",
+        "role": "Editor"
+      }
+    ],
+    "electronDist": "node_modules/electron/dist"
+  },
+  "author": "zhj-ldm"
 }

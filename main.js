@@ -9,6 +9,7 @@ const { spawn } = require("node:child_process");
 const { serializeDoc, parseDoc, ensureExt, MAX_FILE_BYTES } = require("./src/docfile");
 const { buildHtml, buildMarkdown, buildDocx, buildPptx, buildXlsx } = require("./src/exporters");
 const { buildStandalone, standaloneAvailability, safeBase } = require("./src/standalone");
+const VIEWERS_DIR = app.isPackaged ? path.join(process.resourcesPath, "viewers") : path.join(__dirname, "viewers");
 const {
   ConnectionStore,
   GatewayError,
@@ -482,7 +483,7 @@ async function exportStandaloneDoc(i, format, base) {
   const payload = i.payload || {};
   const docContent = String(payload.ordo || "");
   if (!docContent) throw new GatewayError("bad_request", "缺少文档内容（payload.ordo）");
-  const avail = standaloneAvailability(path.join(__dirname, "viewers"));
+  const avail = standaloneAvailability(VIEWERS_DIR);
   const nativeApp = process.platform === "darwin" && !!avail.app;
 
   let defExt;
@@ -575,6 +576,7 @@ async function exportStandaloneDoc(i, format, base) {
   const built = buildStandalone({
     kind: format,
     appRoot: __dirname,
+    viewersRoot: VIEWERS_DIR,
     outPath: out,
     base,
     docContent,
@@ -1102,7 +1104,7 @@ function createWindow() {
 function buildMenu() {
   const isMac = process.platform === "darwin";
   const cmd = (c) => () => sendRenderer("ordo:menu", c);
-  const avail = standaloneAvailability(path.join(__dirname, "viewers"));
+  const avail = standaloneAvailability(VIEWERS_DIR);
   const recentItems = recents.filter((p) => { try { return fs.existsSync(p); } catch { return false; } }).slice(0, 8)
     .map((p) => ({ label: path.basename(p), click: () => sendRenderer("ordo:open-path", p) }));
 
@@ -1199,7 +1201,7 @@ function buildMenu() {
     role: "help",
     label: "帮助",
     submenu: [
-      { label: "ORDO 使用说明", click: () => { shell.openPath(path.join(__dirname, "README.md")); } },
+      { label: "ORDO 使用说明", click: () => { const p = path.join(__dirname, "README.md"); if (fs.existsSync(p)) shell.openPath(p); else shell.openExternal("https://github.com/zhj-ldm/ORDO#readme"); } },
       { label: "查看项目文件夹", click: () => { shell.openPath(__dirname); } },
     ],
   };

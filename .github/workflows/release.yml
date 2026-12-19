@@ -1,0 +1,153 @@
+name: Release installers
+
+# 构建 ORDO 桌面程序安装包并发布到 GitHub Release：
+#   - macOS arm64：dist/ORDO-<version>-mac-arm64.dmg（内嵌独立运行器模板 viewers/）
+#   - Windows x64：dist/ORDO-<version>-win-x64.exe（NSIS 安装包）
+# workflow_dispatch 运行会用 package.json 的版本号创建/更新 v<version> Release；
+# 也可以在推送 v* tag 时自动发布。
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  viewers:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            kind: mac
+          - os: windows-latest
+            kind: win
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build macOS viewer runtime
+        if: matrix.kind == 'mac'
+        run: node scripts/build-viewers.mjs --only mac
+      - name: Build Windows viewer runtime
+        if: matrix.kind == 'win'
+        run: node scripts/build-viewers.mjs --only win
+      - name: Pack macOS viewer
+        if: matrix.kind == 'mac'
+        run: |
+          mkdir -p tmp
+          ditto -c -k --keepParent "viewers/darwin-arm64/ORDO Viewer.app" tmp/viewer-darwin-arm64.zip
+      - name: Pack Windows viewer
+        if: matrix.kind == 'win'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path tmp | Out-Null
+          Compress-Archive -Path viewers/win32-x64/launcher.exe -DestinationPath tmp/viewer-win32-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viewer-${{ matrix.kind }}
+          path: tmp/viewer-*.zip
+          if-no-files-found: error
+
+  mac:
+    needs: viewers
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-mac
+          path: tmp
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-win
+          path: tmp
+      - name: Extract viewer runtimes into viewers/
+        run: |
+          mkdir -p viewers/darwin-arm64 viewers/win32-x64
+          unzip -q -o tmp/viewer-darwin-arm64.zip -d viewers/darwin-arm64
+          unzip -q -o tmp/viewer-win32-x64.zip -d viewers/win32-x64
+          ls -la viewers/darwin-arm64 viewers/win32-x64
+      - name: Build macOS DMG
+        run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-mac
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  win:
+    needs: viewers
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-mac
+          path: tmp
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewer-win
+          path: tmp
+      - name: Extract viewer runtimes into viewers/
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path viewers/darwin-arm64, viewers/win32-x64 | Out-Null
+          $env:TEMP_ZIP = "$PWD\tmp_viewer.zip"
+          Copy-Item tmp/viewer-darwin-arm64.zip $env:TEMP_ZIP
+          tar.exe -xf $env:TEMP_ZIP -C viewers/darwin-arm64
+          Copy-Item tmp/viewer-win32-x64.zip $env:TEMP_ZIP
+          tar.exe -xf $env:TEMP_ZIP -C viewers/win32-x64
+          Remove-Item $env:TEMP_ZIP -Force
+          Get-ChildItem viewers -Recurse -Depth 2 | Select-Object FullName
+      - name: Build Windows installer
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-win
+          path: dist/*.exe
+          if-no-files-found: error
+
+  release:
+    needs: [mac, win]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-mac
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer-win
+          path: dist
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          mkdir -p out && find dist -maxdepth 2 \( -name "*.dmg" -o -name "*.exe" \) -exec cp {} out/ \;
+          ls -lh out
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then TAG="v${VER}"; fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "ORDO $TAG" --generate-notes --target "$GITHUB_SHA"
+          gh release upload "$TAG" out/* --repo "$GITHUB_REPOSITORY" --clobber
