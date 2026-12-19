@@ -1,9 +1,9 @@
 name: Build ORDO Viewer runtimes
 
-# 构建「独立应用导出」用的只读运行器模板：
-#   - macOS（arm64 / x64）：viewers/darwin-<arch>.zip（内含 ORDO Viewer.app）
-#   - Windows（x64）：viewers/win32-x64.zip（内含 ORDO Viewer.exe + resources/app）
-# 打 tag（v*）时自动把三份模板挂到 GitHub Release。
+# 构建「独立应用导出」用的轻量只读运行器模板（只有几百 KB ~ 几十 KB，不再打包整份 Electron）：
+#   - macOS（arm64）：viewers/darwin-arm64/ORDO Viewer.app  （Swift + WKWebView 原生壳）→ 打包成 viewer-darwin-arm64.zip
+#   - Windows（x64）：viewers/win32-x64/launcher.exe（C# .NET Framework 小启动器，运行时调用系统 Edge/Chrome）→ 重命名成 viewer-win32-x64.zip
+# 下载产物解压到本仓库 viewers/ 即可在 ORDO 里导出 .ordo.app / .ordo.exe。打 tag（v*）时自动挂到 GitHub Release。
 
 on:
   workflow_dispatch:
@@ -13,28 +13,23 @@ on:
 
 jobs:
   mac:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-latest
-            arch: arm64
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install dependencies
-        run: npm ci
-        env:
-          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
-      - name: Build macOS viewer template
+      - name: Build lightweight macOS viewer
         run: node scripts/build-viewers.mjs --only mac
+      - name: Zip app preserving permissions
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent "viewers/darwin-arm64/ORDO Viewer.app" dist/viewer-darwin-arm64.zip
+          ls -lh dist
       - uses: actions/upload-artifact@v4
         with:
-          name: viewer-darwin-${{ matrix.arch }}
-          path: viewers/darwin-${{ matrix.arch }}.zip
+          name: viewer-darwin-arm64
+          path: dist/viewer-darwin-arm64.zip
           if-no-files-found: error
 
   windows:
@@ -44,19 +39,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install dependencies
-        run: npm ci
-        env:
-          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
-      - name: Build Windows viewer template
+      - name: Build lightweight Windows launcher
         run: node scripts/build-viewers.mjs --only win
-      - name: Pack Windows template
-        shell: powershell
-        run: Compress-Archive -Path viewers/win32-x64 -DestinationPath viewers/win32-x64.zip -Force
+      - name: Stage artifact (zip named viewer-win32-x64.zip)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item viewers/win32-x64/launcher.exe dist/launcher.exe
+          Compress-Archive -Path dist/launcher.exe -DestinationPath dist/viewer-win32-x64.zip -Force
+          Get-ChildItem dist | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: viewer-win32-x64
-          path: viewers/win32-x64.zip
+          path: dist/viewer-win32-x64.zip
           if-no-files-found: error
 
   release:

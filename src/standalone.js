@@ -1,31 +1,28 @@
 "use strict";
 
 /**
- * 独立应用导出（.app / Windows .exe 包）
+ * 独立应用导出（轻量运行器，不带整份 Electron）
  *
- * 原理：
- *   1. 预先准备「只读运行器」模板（Electron 运行时 + viewer/ + renderer/），放在 appRoot/viewers/：
- *        viewers/darwin-arm64/ORDO Viewer.app    （macOS 原生模板）
- *        viewers/darwin-arm64.zip                （跨平台用：zip 里也是 ORDO Viewer.app）
- *        viewers/win32-x64/                      （Windows 模板：ORDO Viewer.exe + resources/app）
- *   2. 导出时把模板复制到目标位置，把当前文档写成 resources/doc.ordo，改名成文档名：
- *        macOS 原生 → <文档名>.app（双击即放映，无需安装 ORDO）
- *        其他系统导出 macOS → <文档名>.app.zip（拷到 Mac 解压后双击）
- *        Windows（任何系统导出）→ <文档名>-Windows.zip，解压后双击 <文档名>.exe
+ * 模板（由 scripts/build-viewers.mjs 或 GitHub Actions 生成，放在 viewers/，不进 git）：
+ *   viewers/darwin-<arch>/ORDO Viewer.app   macOS 原生 Swift + WKWebView 只读运行器（约 0.5 MB）
+ *   viewers/win32-x64/launcher.exe          Windows C# 小启动器（约 20 KB，运行时用系统 Edge/Chrome 的 --app 模式）
  *
- * 不依赖第三方 zip 库：压缩用系统自带命令（ditto / tar / zip），
- * 给 macOS 模板 zip 塞 doc.ordo 用这里自带的最小 zip 追加器（只复制原始压缩条目，不重新压缩）。
+ * 导出结果（文件名用两个点区分：文档名.ordo.app / 文档名.ordo.exe）：
+ *   app（macOS 原生导出） → <名>.ordo.app        app 包：模板 + renderer + doc.ordo，双击即放映
+ *   app（其他系统导出）   → <名>.ordo.app.zip    同上，zip 里保留可执行权限，拷到 Mac 解压后双击
+ *   exe（任意系统导出）   → <名>.ordo.exe        单文件 = launcher.exe + 追加的 zip（renderer + doc.ordo）+ 16 字节尾标记
  */
 
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { spawnSync } = require("child_process");
 const zlib = require("zlib");
+const { spawnSync } = require("child_process");
 
 const DOC_NAME = "doc.ordo";
-const WIN_EXE = "ORDO Viewer.exe";
 const MAC_APP = "ORDO Viewer.app";
+const WIN_LAUNCHER = "launcher.exe";
+const PAYLOAD_MAGIC = "ORDOPAY1";
 
 function safeBase(name) {
   return String(name || "未命名").replace(/\.ordo$/i, "").replace(/[\\/:*?"<>|]/g, " ").trim() || "未命名";
@@ -39,33 +36,32 @@ function macDir(root, arch) {
   return path.join(root, `darwin-${arch}`, MAC_APP);
 }
 
-function macZip(root, arch) {
-  return path.join(root, `darwin-${arch}.zip`);
-}
-
-function winDir(root) {
-  return path.join(root, "win32-x64");
+function winLauncher(root) {
+  return path.join(root, "win32-x64", WIN_LAUNCHER);
 }
 
 /** 当前机器上有哪些可用模板 */
 function standaloneAvailability(root, arch = process.arch) {
   const r = root || viewerRoot(path.join(__dirname, ".."));
-  let app = false;
-  let appCross = false;
-  if (process.platform === "darwin" && fs.existsSync(macDir(r, arch))) app = true;
-  if (!app && (fs.existsSync(macZip(r, arch)) || fs.existsSync(macZip(r, "arm64")) || fs.existsSync(macZip(r, "x64")))) appCross = true;
-  const exe = fs.existsSync(path.join(winDir(r), WIN_EXE));
-  return { app: app || appCross, appNative: app, appCross, exe };
+  let appDir = macDir(r, arch);
+  if (!fs.existsSync(appDir)) {
+    for (const a of ["arm64", "x64"]) {
+      if (fs.existsSync(macDir(r, a))) { appDir = macDir(r, a); break; }
+    }
+  }
+  const app = fs.existsSync(appDir);
+  const exe = fs.existsSync(winLauncher(r));
+  const appNative = process.platform === "darwin" && fs.existsSync(macDir(r, arch));
+  return { app, appNative, appCross: app && !appNative, exe };
 }
 
 function pickMacTemplate(root, arch) {
-  const native = macDir(root, arch);
-  if (process.platform === "darwin" && fs.existsSync(native)) return { kind: "dir", path: native, arch };
-  const zips = [macZip(root, arch), macZip(root, "arm64"), macZip(root, "x64")];
-  for (let i = 0; i < zips.length; i++) {
-    if (fs.existsSync(zips[i])) return { kind: "zip", path: zips[i] };
+  const own = macDir(root, arch);
+  if (fs.existsSync(own)) return own;
+  for (const a of ["arm64", "x64"]) {
+    const p = macDir(root, a);
+    if (fs.existsSync(p)) return p;
   }
-  if (fs.existsSync(native)) return { kind: "dir", path: native, arch };
   return null;
 }
 
@@ -73,14 +69,8 @@ function rmrf(p) {
   try { fs.rmSync(p, { recursive: true, force: true }); } catch {}
 }
 
-/** 递归复制目录并原样保留符号链接（Electron.app 的 Framework 链接是相对的，不能用 fs.cpSync，它会改成绝对路径） */
 function copyTree(src, dst) {
-  const st = fs.lstatSync(src);
-  if (st.isSymbolicLink()) {
-    try { fs.unlinkSync(dst); } catch {}
-    fs.symlinkSync(fs.readlinkSync(src), dst);
-    return;
-  }
+  const st = fs.statSync(src);
   if (st.isDirectory()) {
     fs.mkdirSync(dst, { recursive: true });
     for (const name of fs.readdirSync(src)) copyTree(path.join(src, name), path.join(dst, name));
@@ -91,20 +81,7 @@ function copyTree(src, dst) {
   try { fs.chmodSync(dst, st.mode); fs.utimesSync(dst, st.atime, st.mtime); } catch {}
 }
 
-function copyAppDir(src, dst) {
-  rmrf(dst);
-  fs.mkdirSync(path.dirname(dst), { recursive: true });
-  copyTree(src, dst);
-}
-
-function run(cmd, args, opts) {
-  const r = spawnSync(cmd, args, Object.assign({ encoding: "utf8" }, opts || {}));
-  if (r.error) throw new Error("执行 " + cmd + " 失败：" + r.error.message);
-  if (r.status !== 0) throw new Error(cmd + " 失败：" + String((r.stderr || r.stdout || "").trim()).slice(0, 400));
-  return r;
-}
-
-/* ───────────── 最小 zip 追加器：复制原 zip 所有条目，末尾追加一个 stored 条目 ───────────── */
+/* ───────────── zip：纯 JS 写（UTF-8 文件名 + 保留可执行权限位），不依赖系统 zip ───────────── */
 
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
@@ -123,150 +100,22 @@ function crc32(buf) {
 }
 
 /**
- * 把 content 追加为 zip 的一个条目（stored，不压缩）。
- * 原 zip 里的条目按原始字节（含压缩数据）逐条搬运，保留 Unix 权限位。
- * 返回新的 zip Buffer（原 zip 不变，由调用方写盘）。
+ * 把目录写成 zip。dirName 非空时 zip 内顶层带该目录名（如 "文档.ordo.app/..."）；
+ * dirName 为空字符串时直接以 srcDir 为根（条目为 "renderer/index.html" 等）。
  */
-function appendZipEntry(zipBuf, entryName, content) {
-  const buf = Buffer.isBuffer(zipBuf) ? zipBuf : Buffer.from(zipBuf);
-  // 找 EOCD（从末尾往前扫，zip 注释最多 65535）
-  let eocd = -1;
-  const minPos = Math.max(0, buf.length - 22 - 65535);
-  for (let i = buf.length - 22; i >= minPos; i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
-  }
-  if (eocd < 0) throw new Error("模板 zip 损坏：找不到中央目录");
-  let cdCount = buf.readUInt16LE(eocd + 10);
-  let cdSize = buf.readUInt32LE(eocd + 12);
-  let cdOff = buf.readUInt32LE(eocd + 16);
-  if (cdOff === 0xFFFFFFFF || cdCount === 0xFFFF) throw new Error("模板 zip 为 ZIP64，暂不支持");
-
-  const chunks = [];
-  let offset = 0;
-  const newCentral = [];
-  let p = cdOff;
-  for (let n = 0; n < cdCount; n++) {
-    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("模板 zip 中央目录损坏");
-    const flags = buf.readUInt16LE(p + 8);
-    const method = buf.readUInt16LE(p + 10);
-    const compSize = buf.readUInt32LE(p + 20);
-    const nameLen = buf.readUInt16LE(p + 28);
-    const extraLen = buf.readUInt16LE(p + 30);
-    const cmtLen = buf.readUInt16LE(p + 32);
-    const localOff = buf.readUInt32LE(p + 42);
-    const totalCd = 46 + nameLen + extraLen + cmtLen;
-    const entryNameInZip = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8");
-    // 模板里可能已经有一份占位 doc.ordo：跳过同名旧条目，后面写入真正的那一份
-    if (entryNameInZip === entryName) { p += totalCd; continue; }
-    const cdRec = Buffer.from(buf.subarray(p, p + totalCd));
-    if (localOff === 0xFFFFFFFF) throw new Error("模板 zip 为 ZIP64，暂不支持");
-
-    if (buf.readUInt32LE(localOff) !== 0x04034b50) throw new Error("模板 zip 本地文件头损坏");
-    const lFlags = buf.readUInt16LE(localOff + 6);
-    const lNameLen = buf.readUInt16LE(localOff + 26);
-    const lExtraLen = buf.readUInt16LE(localOff + 28);
-    const dataStart = localOff + 30 + lNameLen + lExtraLen;
-    let dataEnd = dataStart + compSize;
-    if (lFlags & 0x08) {
-      // 有 data descriptor：带签名的 16 字节或紧跟的 12 字节
-      if (buf.readUInt32LE(dataEnd) === 0x08074b50) dataEnd += 16;
-      else dataEnd += 12;
-    }
-    let localBuf = Buffer.from(buf.subarray(localOff, dataEnd));
-    // 清掉 data descriptor 标志不太必要；只要保持原样，偏移重算后依然有效
-    if (flags & 0x08) { /* 保持原样 */ }
-    if (localOff !== offset) {
-      // 本地头 + 数据的拼接，同步中央目录里的本地头偏移
-      cdRec.writeUInt32LE(offset, 42);
-    }
-    chunks.push(localBuf);
-    newCentral.push(cdRec);
-    offset += localBuf.length;
-    p += totalCd;
-  }
-
-  // 新条目（stored）
-  const nameBuf = Buffer.from(entryName, "utf8");
-  const data = Buffer.from(content, "utf8");
-  const crc = crc32(data);
-  const dosTime = 0;
-  const dosDate = 0x21; // 1980-01-01，固定值保证可复现
-  const lh = Buffer.alloc(30 + nameBuf.length);
-  lh.writeUInt32LE(0x04034b50, 0);
-  lh.writeUInt16LE(20, 4); // version needed
-  lh.writeUInt16LE(0x0800, 6); // UTF-8 文件名
-  lh.writeUInt16LE(0, 8); // stored
-  lh.writeUInt16LE(dosTime, 10);
-  lh.writeUInt16LE(dosDate, 12);
-  lh.writeUInt32LE(crc, 14);
-  lh.writeUInt32LE(data.length, 18);
-  lh.writeUInt32LE(data.length, 22);
-  lh.writeUInt16LE(nameBuf.length, 26);
-  lh.writeUInt16LE(0, 28);
-  nameBuf.copy(lh, 30);
-  const newLocalOff = offset;
-  chunks.push(lh, data);
-  offset += lh.length + data.length;
-
-  const cdNew = Buffer.alloc(46 + nameBuf.length);
-  cdNew.writeUInt32LE(0x02014b50, 0);
-  cdNew.writeUInt16LE((3 << 8) | 20, 4); // made by: unix, version 2.0
-  cdNew.writeUInt16LE(20, 6);
-  cdNew.writeUInt16LE(0x0800, 8);
-  cdNew.writeUInt16LE(0, 10);
-  cdNew.writeUInt16LE(dosTime, 12);
-  cdNew.writeUInt16LE(dosDate, 14);
-  cdNew.writeUInt32LE(crc, 16);
-  cdNew.writeUInt32LE(data.length, 20);
-  cdNew.writeUInt32LE(data.length, 24);
-  cdNew.writeUInt16LE(nameBuf.length, 28);
-  cdNew.writeUInt16LE(0, 30);
-  cdNew.writeUInt16LE(0, 32);
-  cdNew.writeUInt16LE(0, 34);
-  cdNew.writeUInt16LE(0, 36);
-  cdNew.writeUInt32LE((0o100644 << 16) >>> 0, 38); // 普通文件权限
-  cdNew.writeUInt32LE(newLocalOff, 42);
-  nameBuf.copy(cdNew, 46);
-  newCentral.push(cdNew);
-
-  const cdStart = offset;
-  const cdBuf = Buffer.concat(newCentral);
-  const eocdBuf = Buffer.alloc(22);
-  eocdBuf.writeUInt32LE(0x06054b50, 0);
-  eocdBuf.writeUInt16LE(0, 4);
-  eocdBuf.writeUInt16LE(0, 6);
-  eocdBuf.writeUInt16LE(newCentral.length, 8);
-  eocdBuf.writeUInt16LE(newCentral.length, 10);
-  eocdBuf.writeUInt32LE(cdBuf.length, 12);
-  eocdBuf.writeUInt32LE(cdStart, 16);
-  eocdBuf.writeUInt16LE(0, 20);
-  return Buffer.concat([...chunks, cdBuf, eocdBuf]);
-}
-
-/* ───────────── 导出 ───────────── */
-
-function setMacDisplayName(appDir, base) {
-  if (process.platform !== "darwin") return;
-  const pb = "/usr/libexec/PlistBuddy";
-  const plist = path.join(appDir, "Contents", "Info.plist");
-  for (const key of ["CFBundleDisplayName", "CFBundleName"]) {
-    try { spawnSync(pb, ["-c", `Set :${key} ${base}`, plist], { encoding: "utf8" }); } catch {}
-  }
-}
-
-/** 纯 JS 写 zip：UTF-8 文件名（bit 11），不依赖系统 zip 命令，Windows 解压中文名不乱码 */
 function writeZipFromDir(parentDir, dirName, outZip) {
   const entries = [];
+  const baseDir = dirName ? path.join(parentDir, dirName) : parentDir;
   const walk = (abs, rel) => {
-    const st = fs.lstatSync(abs);
+    const st = fs.statSync(abs);
     if (st.isDirectory()) {
-      entries.push({ rel: rel + "/", dir: true, mtime: st.mtime });
-      for (const name of fs.readdirSync(abs).sort()) walk(path.join(abs, name), rel + "/" + name);
+      if (rel) entries.push({ rel: rel + "/", dir: true, mode: st.mode, mtime: st.mtime });
+      for (const name of fs.readdirSync(abs).sort()) walk(path.join(abs, name), rel ? rel + "/" + name : name);
     } else if (st.isFile()) {
-      entries.push({ rel, abs, dir: false, mtime: st.mtime });
+      entries.push({ rel, abs, dir: false, mode: st.mode, mtime: st.mtime });
     }
   };
-  walk(path.join(parentDir, dirName), dirName);
+  walk(baseDir, dirName);
 
   const parts = [];
   const central = [];
@@ -284,6 +133,8 @@ function writeZipFromDir(parentDir, dirName, outZip) {
     const method = e.dir ? 0 : 8;
     const crc = e.dir ? 0 : crc32(raw);
     const { time, date } = dosDateTime(e.mtime);
+    const perm = (e.mode & 0o7777) || (e.dir ? 0o755 : 0o644);
+    const unixMode = (e.dir ? 0o040000 : 0o100000) | perm;
     const lh = Buffer.alloc(30 + nameBuf.length);
     lh.writeUInt32LE(0x04034b50, 0);
     lh.writeUInt16LE(20, 4);
@@ -314,7 +165,7 @@ function writeZipFromDir(parentDir, dirName, outZip) {
     cd.writeUInt16LE(0, 32);
     cd.writeUInt16LE(0, 34);
     cd.writeUInt16LE(0, 36);
-    cd.writeUInt32LE(e.dir ? ((0o040755 << 16) | 0x10) >>> 0 : (0o100644 << 16) >>> 0, 38);
+    cd.writeUInt32LE((((e.dir ? 0x10 : 0) | 0) + ((unixMode << 16) >>> 0)) >>> 0, 38);
     cd.writeUInt32LE(offset, 42);
     nameBuf.copy(cd, 46);
     central.push(cd);
@@ -331,29 +182,48 @@ function writeZipFromDir(parentDir, dirName, outZip) {
   fs.writeFileSync(outZip, Buffer.concat([...parts, cdBuf, eocd]));
 }
 
-function zipDirectory(parentDir, dirName, outZip, platform = process.platform) {
-  rmrf(outZip);
-  fs.mkdirSync(path.dirname(outZip), { recursive: true });
-  if (platform === "darwin") {
-    run("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", dirName, outZip], { cwd: parentDir });
-  } else if (platform === "win32") {
-    // Windows 10+ 自带 bsdtar，-a 按扩展名决定 zip
-    run("tar.exe", ["-a", "-c", "-f", outZip, "-C", parentDir, dirName], { cwd: parentDir });
-  } else {
-    run("zip", ["-r", "-q", outZip, dirName], { cwd: parentDir });
+/* ───────────── 渲染器 shim 注入 ───────────── */
+
+function shimSource(appRoot, platform) {
+  const s = fs.readFileSync(path.join(appRoot, "viewer", "shim.js"), "utf8");
+  return s.replace(/__ORDO_PLATFORM__/g, platform);
+}
+
+function rendererIndexWithShim(appRoot, platform) {
+  let html = fs.readFileSync(path.join(appRoot, "renderer", "index.html"), "utf8");
+  const tag = '<script src="app.js"></script>';
+  const shim = "<script>\n" + shimSource(appRoot, platform).replace(/<\/script/gi, "<\\/script") + "\n</script>\n" + tag;
+  if (html.includes(tag)) html = html.replace(tag, shim);
+  else html = html.replace("</body>", "<script>\n" + shimSource(appRoot, platform) + "\n</script>\n</body>");
+  return html;
+}
+
+/** 渲染器 + doc.ordo 的 zip（Windows exe 的内嵌负载，也可直接解压用浏览器打开） */
+function buildPayloadZip(appRoot, docContent, outZip) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ordo-payload-"));
+  try {
+    fs.mkdirSync(path.join(tmp, "renderer"), { recursive: true });
+    fs.writeFileSync(path.join(tmp, "renderer", "index.html"), rendererIndexWithShim(appRoot, "win32"), "utf8");
+    fs.copyFileSync(path.join(appRoot, "renderer", "app.js"), path.join(tmp, "renderer", "app.js"));
+    fs.writeFileSync(path.join(tmp, DOC_NAME), docContent, "utf8");
+    writeZipFromDir(tmp, "", outZip);
+  } finally {
+    rmrf(tmp);
   }
 }
 
+function setMacDisplayName(appDir, base) {
+  if (process.platform !== "darwin") return;
+  const pb = "/usr/libexec/PlistBuddy";
+  const plist = path.join(appDir, "Contents", "Info.plist");
+  for (const key of ["CFBundleDisplayName", "CFBundleName"]) {
+    spawnSync(pb, ["-c", `Set :${key} ${base}`, plist], { encoding: "utf8" });
+  }
+  spawnSync("codesign", ["--force", "--deep", "-s", "-", appDir], { encoding: "utf8" });
+}
+
 /**
- * 导出独立应用
- * @param {object} opts
- *   kind: "app"（macOS）| "exe"（Windows 包）
- *   appRoot: 项目/应用根目录
- *   outPath: 目标路径（app: xxx.app 或 xxx.app.zip；exe: xxx-Windows.zip）
- *   base: 文档名（不带扩展名）
- *   docContent: .ordo 文本
- *   platform / arch: 默认当前进程
- * @returns {{path:string,name:string}}
+ * @param {object} opts kind: "app"|"exe"; appRoot; outPath; base; docContent; platform; arch
  */
 function buildStandalone(opts) {
   const o = opts || {};
@@ -370,57 +240,65 @@ function buildStandalone(opts) {
 
   if (kind === "app") {
     const tpl = pickMacTemplate(root, arch);
-    if (!tpl) throw new Error("缺少 macOS 运行器模板（viewers/darwin-<arch>/ 或 .zip），请先运行 scripts/build-viewers.mjs 或下载 GitHub Actions 产物。");
-    const realNative = platform === "darwin" && tpl.kind === "dir";
-    const wantZip = platform !== "darwin" || tpl.kind === "zip" || /\.zip$/i.test(outPath);
-    if (realNative && !wantZip) {
-      if (!/\.app$/i.test(outPath)) outPath += ".app";
-      const appDir = outPath;
-      copyAppDir(tpl.path, appDir);
-      fs.mkdirSync(path.join(appDir, "Contents", "Resources"), { recursive: true });
-      fs.writeFileSync(path.join(appDir, "Contents", "Resources", DOC_NAME), docContent, "utf8");
-      setMacDisplayName(appDir, base);
-      return { path: appDir, name: path.basename(appDir) };
+    if (!tpl) throw new Error("缺少 macOS 运行器模板（viewers/darwin-<arch>/ORDO Viewer.app），请先运行 npm run viewers 或下载 GitHub Actions 产物。");
+    const asZip = platform !== "darwin" || /\.zip$/i.test(outPath);
+    if (asZip) {
+      if (!/\.zip$/i.test(outPath)) {
+        if (/\.app$/i.test(outPath)) outPath += ".zip";
+        else if (/\.ordo$/i.test(outPath)) outPath += ".app.zip";
+        else outPath += ".ordo.app.zip";
+      }
+    } else {
+      if (!/\.app$/i.test(outPath)) {
+        if (/\.ordo$/i.test(outPath)) outPath += ".app";
+        else outPath += ".ordo.app";
+      }
     }
-    // 跨平台 / zip 模板：产出 .app.zip，追加 doc.ordo 条目
-    if (!/\.zip$/i.test(outPath)) outPath += ".zip";
-    let zipBuf;
-    if (tpl.kind === "zip") zipBuf = fs.readFileSync(tpl.path);
-    else {
-      // 原生目录但目标要 zip：先压成 zip，再追加
-      const tmpZip = path.join(os.tmpdir(), "ordo-tpl-" + process.pid + "-" + Date.now() + ".zip");
-      run("/usr/bin/ditto", ["-c", "-k", "--sequesterRsrc", "--keepParent", path.basename(tpl.path), tmpZip], { cwd: path.dirname(tpl.path) });
-      zipBuf = fs.readFileSync(tmpZip);
-      rmrf(tmpZip);
+    const appName = path.basename(outPath).replace(/\.zip$/i, "");
+    const stage = fs.mkdtempSync(path.join(os.tmpdir(), "ordo-app-"));
+    try {
+      const appDir = path.join(stage, appName);
+      copyTree(tpl, appDir);
+      const resDir = path.join(appDir, "Contents", "Resources");
+      fs.mkdirSync(resDir, { recursive: true });
+      fs.writeFileSync(path.join(resDir, DOC_NAME), docContent, "utf8");
+      if (platform === "darwin") setMacDisplayName(appDir, base);
+      if (!asZip) {
+        rmrf(outPath);
+        fs.mkdirSync(path.dirname(outPath), { recursive: true });
+        copyTree(appDir, outPath);
+        if (platform === "darwin") spawnSync("codesign", ["--force", "--deep", "-s", "-", outPath], { encoding: "utf8" });
+        return { path: outPath, name: path.basename(outPath) };
+      }
+      writeZipFromDir(stage, appName, outPath);
+      return { path: outPath, name: path.basename(outPath) };
+    } finally {
+      rmrf(stage);
     }
-    const entry = MAC_APP + "/Contents/Resources/" + DOC_NAME;
-    const newBuf = appendZipEntry(zipBuf, entry, docContent);
-    fs.mkdirSync(path.dirname(outPath), { recursive: true });
-    fs.writeFileSync(outPath, newBuf);
-    return { path: outPath, name: path.basename(outPath) };
   }
 
   if (kind === "exe") {
-    const tplDir = winDir(root);
-    const tplExe = path.join(tplDir, WIN_EXE);
-    if (!fs.existsSync(tplExe)) throw new Error("缺少 Windows 运行器模板（viewers/win32-x64/），请先运行 scripts/build-viewers.mjs 或下载 GitHub Actions 产物。");
-    if (/\.exe$/i.test(outPath)) outPath = outPath.replace(/\.exe$/i, "") + "-Windows.zip";
-    else if (!/\.zip$/i.test(outPath)) outPath += "-Windows.zip";
-    const folderName = base + "-Windows";
-    const stageParent = fs.mkdtempSync(path.join(os.tmpdir(), "ordo-exe-"));
+    const launcher = winLauncher(root);
+    if (!fs.existsSync(launcher)) throw new Error("缺少 Windows 运行器启动器（viewers/win32-x64/launcher.exe），请先运行 GitHub Actions（Build ORDO Viewer runtimes）并下载产物，或运行 npm run viewers。");
+    if (/\.zip$/i.test(outPath)) outPath = outPath.replace(/\.zip$/i, "");
+    if (!/\.exe$/i.test(outPath)) {
+      if (/\.ordo$/i.test(outPath)) outPath += ".exe";
+      else outPath += ".ordo.exe";
+    }
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ordo-exe-"));
     try {
-      const stageDir = path.join(stageParent, folderName);
-      copyAppDir(tplDir, stageDir);
-      fs.mkdirSync(path.join(stageDir, "resources"), { recursive: true });
-      fs.writeFileSync(path.join(stageDir, "resources", DOC_NAME), docContent, "utf8");
-      const ren = path.join(stageDir, base + ".exe");
-      try {
-        if (fs.existsSync(tplExe)) fs.renameSync(path.join(stageDir, WIN_EXE), ren);
-      } catch {}
-      writeZipFromDir(stageParent, folderName, outPath);
+      const payloadZip = path.join(tmp, "payload.zip");
+      buildPayloadZip(appRoot, docContent, payloadZip);
+      const zipBuf = fs.readFileSync(payloadZip);
+      const launcherBuf = fs.readFileSync(launcher);
+      const footer = Buffer.alloc(16);
+      footer.write(PAYLOAD_MAGIC, 0, "ascii");
+      footer.writeBigInt64LE(BigInt(zipBuf.length), 8);
+      fs.mkdirSync(path.dirname(outPath), { recursive: true });
+      fs.writeFileSync(outPath, Buffer.concat([launcherBuf, zipBuf, footer]));
       return { path: outPath, name: path.basename(outPath) };
     } finally {
-      rmrf(stageParent);
+      rmrf(tmp);
     }
   }
 
@@ -429,18 +307,16 @@ function buildStandalone(opts) {
 
 module.exports = {
   DOC_NAME,
-  WIN_EXE,
   MAC_APP,
+  WIN_LAUNCHER,
+  PAYLOAD_MAGIC,
   safeBase,
   standaloneAvailability,
   viewerRoot,
   macDir,
-  macZip,
-  winDir,
-  appendZipEntry,
+  winLauncher,
   writeZipFromDir,
+  buildPayloadZip,
   buildStandalone,
-  zipDirectory,
-  copyAppDir,
   copyTree,
 };

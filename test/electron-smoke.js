@@ -330,20 +330,25 @@ function run({ app, getWindow, store }) {
           pages: rr ? rr.querySelectorAll(".rpage").length : 0,
           onIdx: rr ? [...rr.querySelectorAll(".rpage")].findIndex(s=>s.classList.contains("on")) : -1,
         };
+        { const hEl = document.querySelector(".hint"); R.hintRunHidden = !hEl || getComputedStyle(hEl).display === "none"; }
         if (exEl) exEl.click(); await w(120);
         R.runExit.leftRun = !document.body.classList.contains("run") && S.mode === "edit";
         R.noFoot = S.pages.every(p => !p.querySelector(".pfoot")) && !document.querySelector("#wrap .pfoot") && docModel().pages.every(p => p.foot[0] === "" && p.foot[1] === "");
         // 8) AI 直接导出（无对话框）：dir+filename、完整文件路径、多格式一次导出
         FILE.dirty = true;
-        const ex1 = await execTool("ordo_export", { format: "html", dir: "/tmp", filename: "ordo-ai-export" });
-        const ex2 = await execTool("ordo_export", { format: "md", path: "/tmp/ordo-ai-export.md" });
-        const ex3 = await execTool("ordo_export", { formats: ["docx", "pptx"], dir: "/tmp", filename: "ordo-ai-multi" });
+        const ex1 = await execTool("ordo_export", { format: "ordo", dir: "/tmp", filename: "ordo-ai-export" });
+        const exOld = await execTool("ordo_export", { format: "pdf", dir: "/tmp", filename: "ordo-ai-old" });
+        const ex2 = await execTool("ordo_export", { format: "app", dir: "/tmp", filename: "ordo-ai-standalone" });
+        const ex3 = await execTool("ordo_export", { formats: ["ordo", "app"], dir: "/tmp", filename: "ordo-ai-multi" });
         const exBad = await execTool("ordo_export", { format: "nope" });
         const exOrdo = await execTool("ordo_export", { format: "ordo", dir: "/tmp", filename: "ordo-ai-export" });
+        const appOk = !!(ex2 && ex2.count === 1 && ex2.exported && /\.ordo\.app(\.zip)?$/.test(ex2.exported[0].path));
+        const appMissing = !!(ex2 && /缺少 macOS/.test(ex2.error || ""));
         R.aiExport = {
-          one: !!(ex1 && ex1.count === 1 && ex1.exported && ex1.exported[0].path === "/tmp/ordo-ai-export.html" && ex1.exported[0].dir === "/tmp"),
-          two: !!(ex2 && ex2.count === 1 && ex2.exported && ex2.exported[0].path === "/tmp/ordo-ai-export.md" && ex2.exported[0].format === "markdown"),
-          multi: !!(ex3 && ex3.count === 2 && ex3.exported.map(x => x.path).join("|") === "/tmp/ordo-ai-multi.docx|/tmp/ordo-ai-multi.pptx"),
+          one: !!(ex1 && ex1.count === 1 && ex1.exported && ex1.exported[0].path === "/tmp/ordo-ai-export.ordo" && ex1.exported[0].dir === "/tmp"),
+          oldGone: !!(exOld && /不支持/.test(exOld.error || "")),
+          two: !!(appOk || appMissing),
+          multi: !!(ex3 && ((ex3.count === 2 && ex3.exported[0].path === "/tmp/ordo-ai-multi.ordo" && ex3.exported[1].path === "/tmp/ordo-ai-multi" + ex2.exported[0].path.slice("/tmp/ordo-ai-standalone".length)) || (appMissing && /缺少 macOS/.test(ex3.error || "")))),
           bad: !!(exBad && /不支持/.test(exBad.error || "")),
           ordo: !!(exOrdo && exOrdo.count === 1 && exOrdo.exported && exOrdo.exported[0].path === "/tmp/ordo-ai-export.ordo"),
           dirtyKept: FILE.dirty === true,
@@ -669,11 +674,11 @@ function run({ app, getWindow, store }) {
         && v8A.sawStream && v8A.stopMs <= 1600 && v8A.busy === false && v8A.aborted === true && v8A.buttonBack && v8A.hasStopped
         && v8Sc.stayedTop && v8Sc.pinnedFalse
         && v8Pr.blocks && v8Pr.media && v8Pr.comp && v8Pr.selection && v8Pr.platform && v8.exportHasCompField && v8Pr.exportTool
-        && v8.aiExport && v8.aiExport.one && v8.aiExport.two && v8.aiExport.multi && v8.aiExport.bad && v8.aiExport.ordo && v8.aiExport.dirtyKept
+        && v8.aiExport && v8.aiExport.one && v8.aiExport.two && v8.aiExport.multi && v8.aiExport.bad && v8.aiExport.ordo && v8.aiExport.oldGone && v8.aiExport.dirtyKept
         && fs.existsSync("/tmp/ordo-ai-export.ordo") && JSON.parse(fs.readFileSync("/tmp/ordo-ai-export.ordo", "utf8")).format === "ordo"
-        && fs.existsSync("/tmp/ordo-ai-export.html") && fs.readFileSync("/tmp/ordo-ai-export.html", "utf8").includes("<!DOCTYPE html>")
-        && fs.existsSync("/tmp/ordo-ai-export.md") && fs.existsSync("/tmp/ordo-ai-multi.docx") && fs.existsSync("/tmp/ordo-ai-multi.pptx")
-        && v8.runExit && v8.runExit.isFirst && v8.runExit.text === "退出" && v8.runExit.isBtn && v8.runExit.plain && v8.runExit.above && v8.runExit.pages >= 1 && v8.runExit.onIdx >= 0 && v8.runExit.leftRun && v8.noFoot);
+        && fs.statSync("/tmp/ordo-ai-standalone.ordo.app").isDirectory() && /"format":\s*"ordo"/.test(fs.readFileSync("/tmp/ordo-ai-standalone.ordo.app/Contents/Resources/doc.ordo", "utf8"))
+        && fs.statSync("/tmp/ordo-ai-multi.ordo.app").isDirectory()
+        && v8.hintRunHidden && v8.runExit && v8.runExit.isFirst && v8.runExit.text === "退出" && v8.runExit.isBtn && v8.runExit.plain && v8.runExit.above && v8.runExit.pages >= 1 && v8.runExit.onIdx >= 0 && v8.runExit.leftRun && v8.noFoot);
       out.ok = !!(boot.hasOrdo && out.chip.lw > 40 && !out.chip.overlap && out.clickOpensModal && out.modalOpen && /连接成功/.test(out.testStatus || "") && out.toolLines === 4 && /无问题/.test(out.diag || "") && out.mediaOnPage4 === 2 && out.history.length === 10 && docSysOk && featOk && fileOk && mediaOk && chatOk && v8Ok && v10Ok && out.busy && out.busy.r.stop && out.busy.r.pause && out.busy.r.bg === "rgb(193, 59, 46)" && out.busy.r2.send && out.busy.r2.bg === "rgb(20, 20, 20)");
       mock.server.close();
       console.log("[SMOKE] " + JSON.stringify(out, null, 1));
