@@ -19,6 +19,15 @@
 - **导出**：只保留三种「双击就能放映」的运行格式 — `.ordo` / `.ordo.app` / `.ordo.exe`（HTML 交互组件、视频、图片全部保留）；AI 也可以直接调用 `ordo_export` 导出。
 - **跨平台**：macOS / Windows / Linux 均可运行，附带启动脚本与文件关联安装脚本。
 
+## 下载安装包
+
+最新安装包在 GitHub Releases（[v0.9.5](https://github.com/zhj-ldm/ORDO/releases/tag/v0.9.5)）：
+
+- **macOS（Apple Silicon）**：`ORDO-0.9.5-mac-arm64.dmg`，打开把 ORDO 拖进「应用程序」。
+- **Windows（x64）**：`ORDO-0.9.5-win-x64.exe`（NSIS 安装包），双击安装。
+
+本地自行构建：`npm ci && npm run viewers && npm run dist:mac`（DMG）或 `npm run dist:win`（Windows 安装包）；`.github/workflows/release.yml` 会在 macOS / Windows runner 上构建并发布到 Release（`workflow_dispatch` 或推送 `v*` tag）。安装包未做 Apple 公证 / Windows 代码签名，首次打开 macOS 若被拦，右键 ORDO → 打开。
+
 ## 截图
 
 | 16:9 演示页 | 模型连接设置 |
