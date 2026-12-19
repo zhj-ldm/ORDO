@@ -1,16 +1,17 @@
 {
   "name": "ordo",
   "productName": "ORDO",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "description": "ORDO — AI 主导的单文件文档编辑器 / 运行器",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node test/gateway.test.js && node test/exporters.test.js",
+    "test": "node test/gateway.test.js && node test/exporters.test.js && node test/standalone.test.js",
     "test:gateway": "node test/gateway.test.js",
     "test:exporters": "node test/exporters.test.js",
-    "smoke": "ORDO_SMOKE=1 ORDO_USER_DATA=/tmp/ordo-smoke-data electron ."
+    "smoke": "ORDO_SMOKE=1 ORDO_USER_DATA=/tmp/ordo-smoke-data electron .",
+    "viewers": "node scripts/build-viewers.mjs"
   },
   "devDependencies": {
     "electron": "^33.2.0"

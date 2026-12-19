@@ -1,3 +1,6 @@
 node_modules/
 dist/
 .DS_Store
+# 运行器模板（体积很大，用 `npm run viewers` 本地构建，或从 GitHub Actions / Releases 下载）
+viewers/
+.cache/

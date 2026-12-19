@@ -1,0 +1,9 @@
+{
+  "name": "ordo-viewer",
+  "productName": "ORDO Viewer",
+  "version": "0.9.5",
+  "description": "ORDO 只读运行器（独立应用）",
+  "main": "main.js",
+  "private": true,
+  "license": "GPL-3.0-only"
+}

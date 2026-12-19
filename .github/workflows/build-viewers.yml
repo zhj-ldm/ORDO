@@ -1,0 +1,86 @@
+name: Build ORDO Viewer runtimes
+
+# 构建「独立应用导出」用的只读运行器模板：
+#   - macOS（arm64 / x64）：viewers/darwin-<arch>.zip（内含 ORDO Viewer.app）
+#   - Windows（x64）：viewers/win32-x64.zip（内含 ORDO Viewer.exe + resources/app）
+# 打 tag（v*）时自动把三份模板挂到 GitHub Release。
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14
+            arch: arm64
+          - runner: macos-13
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+        env:
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      - name: Build macOS viewer template
+        run: node scripts/build-viewers.mjs --only mac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viewer-darwin-${{ matrix.arch }}
+          path: viewers/darwin-${{ matrix.arch }}.zip
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm ci
+        env:
+          ELECTRON_MIRROR: https://npmmirror.com/mirrors/electron/
+      - name: Build Windows viewer template
+        run: node scripts/build-viewers.mjs --only win
+      - name: Pack Windows template
+        shell: powershell
+        run: Compress-Archive -Path viewers/win32-x64 -DestinationPath viewers/win32-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viewer-win32-x64
+          path: viewers/win32-x64.zip
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Collect templates
+        run: |
+          mkdir -p out
+          find dist -name "*.zip" -exec cp {} out/ \;
+          ls -lh out
+      - name: Create / update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "ORDO $TAG" --generate-notes
+          gh release upload "$TAG" out/*.zip --repo "$GITHUB_REPOSITORY" --clobber

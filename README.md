@@ -29,7 +29,25 @@
 | --- | --- |
 | ![新建文档](docs/screenshot-newdoc.png) | ![步进动画](docs/screenshot-steps.png) |
 
-## 版本摘要（v0.9.4）
+## 导出独立应用（.app / Windows .exe）
+
+导出菜单（文件 → 导出）和 AI 工具 `ordo_export` 都支持三种「打开就能看」的形式，默认 `ordo`：
+
+| 格式 | 产出 | 说明 |
+| --- | --- | --- |
+| `ordo`（默认） | `文档名.ordo` | 普通单文件，需要安装 ORDO 才能打开 |
+| `app` | macOS：`文档名.app`（在非 macOS 系统上导出为 `文档名.app.zip`，拷到 Mac 解压即用） | 内嵌只读运行器 + 当前文档，双击直接进入放映模式，无需安装 ORDO |
+| `exe` | `文档名-Windows.zip` | 解压后双击 `文档名.exe` 即可放映（Windows x64） |
+
+原理：项目预先构建一份「只读运行器」`viewer/`（复用同一套渲染器，只进入运行模式，没有编辑 / AI / 写文件能力），打包成各平台 Electron 运行时模板放在 `viewers/`；导出时把当前文档写成包内的 `resources/doc.ordo` 并改名，就是一份独立应用。
+
+- 构建本机模板：`npm run viewers`（macOS 同时生成 `viewers/darwin-<arch>/ORDO Viewer.app` 与跨平台用的 `viewers/darwin-<arch>.zip`；Windows 生成 `viewers/win32-x64/`）。
+- Windows 模板可以在 macOS 上用脚本构建（自动下载 Windows 版 Electron 运行时），也可以在 GitHub Actions 里构建：`.github/workflows/build-viewers.yml` 会在 macOS（arm64/x64）和 Windows runner 上分别生成三份模板，打 `v*` tag 时自动挂到 GitHub Release。把模板放进 `viewers/` 后，导出菜单里的「macOS 独立应用 / Windows 独立应用」就会亮起。
+- 模板体积约 230–270 MB，不进 git（`.gitignore` 已忽略 `viewers/`）。
+
+## 版本摘要（v0.9.5）
+
+v0.9.5 新增：导出格式增加 `ordo`（默认）/ `app`（macOS 独立应用）/ `exe`（Windows 独立应用包），支持从 Mac 导出 Windows 包、从任意平台导出 macOS 包；配套只读运行器 `viewer/`、模板构建脚本 `scripts/build-viewers.mjs` 与 GitHub Actions `Build ORDO Viewer runtimes`；编辑器切换页面时不再闪出右侧滚动条（仅放大后显示）；编辑视图最小缩放为适应窗口并上下顶格。
 
 v0.9.4 新增：编辑模式删除选中元素（Delete / 右键「删除元素」）；右键「引用到对话」；视觉理解（连接设置「支持图片理解」勾选、拖图/粘贴发图、`sys_view_image`、`ordo_view_media`）；人工「＋」新建页与 `ordo_add_page` 批量建页（`pages` / `count`，上限 200）；工具卡片限高 104px 内部滚动；运行模式页面顶满、左侧栏页号列表隐藏滚动条 + 圆角三角上/下翻页按钮（48px 触控热区）；去掉编辑模式底部黑色浮条；编辑视图支持缩放（状态栏 − / 百分比 / +、⌘/Ctrl + 滚轮、菜单「视图」⌘= / ⌘− / ⌘0），运行模式始终顶满。完整历史见 [docs/ORDO-完整优化文档.md](docs/ORDO-完整优化文档.md)。
 
@@ -45,7 +63,7 @@ npm start
 
 - 安装备注：若 `electron` 二进制下载报证书/网络错误，用镜像安装：
   `ELECTRON_MIRROR="https://npmmirror.com/mirrors/electron/" NODE_TLS_REJECT_UNAUTHORIZED=0 npm install`
-- 测试：`npm test`（网关 25 项 + 导出器/文件格式 67 项，纯 Node）；`npm run smoke`（真窗口 + 本地 mock 模型，端到端覆盖文档操作、系统工具、文件读写与导出、内嵌视频/图片播放与封面、对话折叠/循环/按文件存储，并截图到 `/tmp/ordo-*.png`）。
+- 测试：`npm test`（网关 29 项 + 导出器/文件格式 75 项 + 独立应用导出 5 项，纯 Node）；`npm run smoke`（真窗口 + 本地 mock 模型，端到端覆盖文档操作、系统工具、文件读写与导出、内嵌视频/图片播放与封面、对话折叠/循环/按文件存储，并截图到 `/tmp/ordo-*.png`）。
 - **桌面应用**：`~/Desktop/ORDO.app` 是带 ORDO 图标与 `.ordo` 文件类型的 Electron 应用外壳，内部 `launcher.js` 直接 `require` 本目录的 `main.js`，所以双击永远运行当前最新源码，不是打包快照；再次双击会聚焦已有窗口（`second-instance`）。`.ordo` 默认打开方式已设为 `com.ordo.editor`（ORDO）：访达双击 `.ordo`、`open xxx.ordo`、或把文件拖到 Dock 图标都会在 ORDO 里打开。
 
 ## 界面

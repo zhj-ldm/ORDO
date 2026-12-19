@@ -15,6 +15,7 @@ const CHAT = {
 
 if (ORDO) document.body.classList.add("electron", ORDO.platform === "darwin" ? "mac" : "win");
 else document.body.classList.add("browser");
+if (ORDO && ORDO.viewer) document.body.classList.add("viewer");
 
 /* ═══════════════ 连接列表与顶栏状态 ═══════════════ */
 
@@ -378,7 +379,7 @@ const TOOLS = [
   { name: "ordo_update_component", description: "改 HTML 组件的位置/尺寸/标题/边框样式/滚动/是否可交互（x/y/w/h/title/frame/scroll/interactive），不重写内部 HTML。", parameters: { type: "object", properties: { page: { type: "integer", minimum: 1 }, compId: { type: "string" }, x: { type: "number" }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" }, title: { type: "string" }, frame: { type: "string", enum: ["none", "card"] }, scroll: { type: "string", enum: ["inner", "none"] }, interactive: { type: "boolean" } } } },
   { name: "ordo_delete_component", description: "删除 HTML 交互组件（compId；不传时删用户选中的组件 / 当前页最后一个组件；all:true 删该页全部组件）。只删组件，不动其他块。", parameters: { type: "object", properties: { page: { type: "integer", minimum: 1 }, compId: { type: "string" }, all: { type: "boolean" } } } },
   { name: "ordo_reload_component", description: "重新加载 HTML 交互组件（重跑内部脚本；不传 compId 时重载当前页全部组件）。", parameters: { type: "object", properties: { page: { type: "integer", minimum: 1 }, compId: { type: "string" } } } },
-  { name: "ordo_export", description: "直接把当前文档导出成文件（不弹保存对话框），导出完返回文件的绝对路径。format 可用 pdf / html / markdown(md) / docx / pptx / xlsx，或用 formats 数组一次导出多种（如 [\"pdf\",\"docx\"]）。path 可传目标文件绝对路径（如 /Users/xxx/Desktop/报告.pdf）或已存在的目录（如 ~/Desktop）；也可用 dir + filename；都不传时导出到当前 .ordo 文件所在目录，未保存的文档导出到桌面。PDF / HTML 保留内嵌媒体与 HTML 交互组件。", parameters: { type: "object", properties: { format: { type: "string", description: "pdf / html / markdown(md) / docx / pptx / xlsx" }, formats: { type: "array", items: { type: "string" }, description: "一次导出多种格式，如 [\"pdf\",\"docx\"]" }, path: { type: "string", description: "目标文件绝对路径，或已存在的目录绝对路径（支持 ~ 开头）" }, dir: { type: "string", description: "目标目录绝对路径（支持 ~ 开头）" }, filename: { type: "string", description: "导出文件名（可带或不带扩展名）" } } } },
+  { name: "ordo_export", description: "直接把当前文档导出成文件（不弹保存对话框），导出完返回文件的绝对路径。format 可用 ordo（默认，独立 .ordo 文档）/ app（macOS 独立应用）/ exe（Windows 独立应用压缩包）/ pdf / html / markdown(md) / docx / pptx / xlsx，或用 formats 数组一次导出多种（如 [\"pdf\",\"docx\"]）。path 可传目标文件绝对路径（如 /Users/xxx/Desktop/报告.pdf）或已存在的目录（如 ~/Desktop）；也可用 dir + filename；都不传时导出到当前 .ordo 文件所在目录，未保存的文档导出到桌面。PDF / HTML 保留内嵌媒体与 HTML 交互组件。", parameters: { type: "object", properties: { format: { type: "string", description: "ordo（默认）/ app / exe / pdf / html / markdown(md) / docx / pptx / xlsx" }, formats: { type: "array", items: { type: "string" }, description: "一次导出多种格式，如 [\"pdf\",\"docx\"]" }, path: { type: "string", description: "目标文件绝对路径，或已存在的目录绝对路径（支持 ~ 开头）" }, dir: { type: "string", description: "目标目录绝对路径（支持 ~ 开头）" }, filename: { type: "string", description: "导出文件名（可带或不带扩展名）" } } } },
   { name: "ordo_new_document", description: "新建文档：在当前窗口里把整份文档清空重来（不是新窗口）。默认得到一个空白页；也可传 pages（每项是一段 Markdown）直接生成多页。", parameters: { type: "object", properties: { title: { type: "string", description: "文件名，例如 项目周报（带不带 .ordo 都行）" }, pages: { type: "array", items: { type: "string" }, description: "每一页的 Markdown 内容" } } } },
   { name: "ordo_add_page", description: "新增一页或多页（可批量，一次调用建多页，不用一页一页反复调）。单页：传 markdown（支持 # 标题、- 列表、「++ 」开头的步进项）。批量：传 pages 数组（每项是一页 Markdown 字符串，或 {markdown, html} 对象），或传 count: N 直接批量加 N 张空白页（上限 200）。默认插在当前页之后，用 index 指定从第几页开始插入（从 1 开始）；默认跳到第一张新页（goto:false 留在原页）。返回新增页数、页码范围与当前页。", parameters: { type: "object", properties: { index: { type: "integer", minimum: 1 }, markdown: { type: "string" }, pages: { type: "array", items: { oneOf: [{ type: "string" }, { type: "object", properties: { markdown: { type: "string" }, html: { type: "string" } } }] }, description: "批量新增：每一项是一页的 Markdown（或 {markdown, html}）" }, count: { type: "integer", minimum: 1, maximum: 200, description: "批量新增 count 张空白页" }, goto: { type: "boolean", description: "是否跳到第一张新增页，默认 true" } } } },
   { name: "ordo_delete_page", description: "删除指定页（页码从 1 开始，默认当前页）。如果只剩最后一页，则把它清空成空白页。", parameters: { type: "object", properties: { page: { type: "integer", minimum: 1 } } } },
@@ -864,18 +865,22 @@ const EXEC = {
       if (s === "excel" || s === "xls" || s === "xlsx") return "xlsx";
       if (s === "htm" || s === "html") return "html";
       if (s === "pdf") return "pdf";
+      if (s === "mac" || s === "macos" || s === "osx" || s === "dmg") return "app";
+      if (s === "windows" || s === "win" || s === "win32") return "exe";
       return s;
     };
-    const raw = Array.isArray(a.formats) && a.formats.length ? a.formats : [a.format || "html"];
+    const raw = Array.isArray(a.formats) && a.formats.length ? a.formats : [a.format || "ordo"];
     const fmts = [...new Set(raw.map(norm).filter(Boolean))];
-    const VALID = ["pdf", "html", "markdown", "docx", "pptx", "xlsx"];
+    const VALID = ["ordo", "app", "exe", "pdf", "html", "markdown", "docx", "pptx", "xlsx"];
     const bad = fmts.filter((f) => !VALID.includes(f));
-    if (!fmts.length) return { error: "缺少导出格式：format 可用 pdf / html / markdown / docx / pptx / xlsx。" };
-    if (bad.length) return { error: "不支持的导出格式：" + bad.join("、") + "。可用：pdf / html / markdown(md) / docx / pptx / xlsx。" };
+    if (!fmts.length) return { error: "缺少导出格式：format 可用 ordo（默认）/ app / exe / pdf / html / markdown / docx / pptx / xlsx。" };
+    if (bad.length) return { error: "不支持的导出格式：" + bad.join("、") + "。可用：ordo（默认）/ app（macOS 独立应用）/ exe（Windows 独立应用）/ pdf / html / markdown(md) / docx / pptx / xlsx。" };
     const model = docModel();
     const done = [];
     for (const format of fmts) {
-      const req = { format, defaultName: baseName(), payload: { model }, silent: true, sourcePath: FILE.path || "" };
+      const payload = { model };
+      if (format === "ordo" || format === "app" || format === "exe") payload.ordo = serializeDoc();
+      const req = { format, defaultName: baseName(), payload, silent: true, sourcePath: FILE.path || "" };
       if (a.path) req.target = String(a.path);
       else if (a.dir) req.dir = String(a.dir);
       if (a.filename) req.filename = String(a.filename);
@@ -1540,7 +1545,7 @@ function systemPrompt() {
     "新建与改结构：ordo_new_document 在当前窗口把整份文档清空重来（不是新窗口）——用户说「新建文档 / 全部清掉 / 重开一份」就调用它，可以直接带 title 和 pages（每页一段 Markdown）；ordo_add_page 加页——要建多页时用批量：pages:['第1页Markdown','第2页Markdown',…] 一次建好，或 count:N 批量加 N 张空白页（一次最多 200 页），不要一页一页反复调用；ordo_delete_page 删页（默认当前页）；ordo_set_page_content 才会重写整页正文。被清掉的旧文档不可恢复，除非用户明确要求。",
     "页内步进动画（像 PPT，单页里点一下出一项，不必换页）：Markdown 里行首写「++ 」的段落/列表项/标题 = 步进项，例如 pages:[\"# 标题\\n总在这一行的说明\\n++ 第一次点击出现\\n++ 第二次点击出现\"]；已有页面用 ordo_set_steps({page, steps:[2,3]}) 按 ordo_get_page 的 blocks index 标记，或 \"all\" / \"none\"；运行模式下按 → / 空格 / 点页面 = 先逐步揭示本页步进项、全显示完再翻下一页，← = 先收一步、没有则回上一页；ordo_step({action:\"next|prev|reset|all\"}) 也能控制；进入运行模式后步进归零。",
     "页面尺寸 / 比例：ordo_set_page_size({preset:\"16:9\"}) 等——a4 / a4landscape / a3 / a5 / 16:9 / 4:3 / 1:1 / 9:16，或 width+height 任意像素，可带 margin；用户说「改成 16:9 / 横版 / 幻灯片比例 / 改页面大小」就直接调用，不用问。改尺寸后版心、检查器、媒体落位都会按新尺寸计算；改完若检查器报裁切/溢出，用 ordo_check 看结果并处理（例如拆页或缩小媒体）。",
-    "导出文件：ordo_export({format:\"pdf\"|\"html\"|\"markdown\"|\"docx\"|\"pptx\"|\"xlsx\", path?, dir?, filename?, formats?}) 直接把当前文档导出成文件（不弹保存对话框）——用户说「导出 / 导出成 PDF / 导出到桌面 / 给我一份 Word」就直接调用，不要只描述步骤；不传路径时导出到当前 .ordo 同目录（未保存的文档导出到桌面），传 path 可指定绝对路径文件或已存在目录（支持 ~/Desktop），也可 dir+filename；formats 数组可一次导出多种；返回里带文件绝对路径，可直接告诉用户或再 sys_open 打开。",
+    "导出文件：ordo_export({format:\"ordo\"|\"app\"|\"exe\"|\"pdf\"|\"html\"|\"markdown\"|\"docx\"|\"pptx\"|\"xlsx\", path?, dir?, filename?, formats?}) 直接把当前文档导出成文件（不弹保存对话框），默认 format 是 ordo（独立 .ordo 文档）——用户说「导出 / 导出到桌面 / 给我一份文件 / 发给我」就直接调用，不要只描述步骤；用户要「双击就能打开、不用装 ORDO / 发给别人看 / 独立应用」时：macOS 用 app（生成 .app，非 Mac 环境生成 .app.zip），Windows 用 exe（生成 xxx-Windows.zip，解压双击 exe）；不传路径时导出到当前 .ordo 同目录（未保存的文档导出到桌面），传 path 可指定绝对路径文件或已存在目录（支持 ~/Desktop），也可 dir+filename；formats 数组可一次导出多种；返回里带文件绝对路径，可直接告诉用户或再 sys_open 打开。",
     "电脑工具（sys_*）：sys_shell 在这台 " + platformName + " 上执行命令行（" + shellName + "，默认 cwd 是主目录，返回 exitCode / stdout / stderr），可读写文件、装包、跑脚本、调用系统命令；sys_open 用系统默认方式打开网址或本机文件/文件夹。需要本机操作就直接调用，不要只描述步骤。",
     "视觉能力：当前模型" + (visionEnabled() ? "已开启图片理解。" : "未开启图片理解（仍可用 sys_view_image / ordo_view_media，但会报错提示用户去连接设置勾选「支持图片理解（视觉）」）。") + "用户说「看这张图 / 这个文件里的图 / 截图里是什么 / 帮我按图里内容做」时：给的是本机文件路径就用 sys_view_image({path})；说的是文档里的图片媒体就 ordo_view_media({page, mediaId|index})；没有现成文件时可用 sys_shell 截图（如 macOS:screencapture -x /tmp/ordo-shot.png、Windows/Linux 用对应截图命令）再 sys_view_image 查看。调用后工具会把图片附成下一条视觉消息，你随后就能直接看到图片内容并回答/操作。用户发来的消息里也可能直接带图片（多模态），直接看图作答即可。不要假装看过没看过的图片。",
     "",
@@ -2258,7 +2263,7 @@ document.addEventListener("keydown", (e) => {
 /* ═══════════════ 文档文件：新建 / 打开 / 保存 / 另存为 / 导出 ═══════════════ */
 
 const FILE = { path: null, name: "未命名.ordo", dirty: false };
-const EXPORT_LABEL = { pdf: "PDF", docx: "Word", pptx: "PowerPoint", xlsx: "Excel", html: "HTML", markdown: "Markdown" };
+const EXPORT_LABEL = { ordo: "ORDO 文档", app: "macOS 独立应用", exe: "Windows 独立应用", pdf: "PDF", docx: "Word", pptx: "PowerPoint", xlsx: "Excel", html: "HTML", markdown: "Markdown" };
 
 function baseName() { return String(FILE.name || "未命名.ordo").replace(/\.ordo$/i, ""); }
 
@@ -2392,6 +2397,7 @@ function applyOpenedData(d) {
   try {
     const doc = parseDocText(d.content);
     loadDocModel(doc, d.path);
+    if (ORDO && ORDO.viewer) { setMode("run"); document.title = (doc.title || "文档") + " — ORDO"; return; }
     toast("已打开 · " + d.name);
   } catch (e) {
     toast("打不开：" + ((e && e.message) || e));
@@ -2505,7 +2511,9 @@ async function exportDocument(format) {
   if (!ORDO || !ORDO.file) { toast("导出需要在 Electron 里使用。"); return; }
   try {
     toast("正在生成 " + (EXPORT_LABEL[format] || format) + "…");
-    const r = await ORDO.file.exportAs({ format, defaultName: baseName(), payload: { model: docModel() } });
+    const payload = { model: docModel() };
+    if (format === "ordo" || format === "app" || format === "exe") payload.ordo = serializeDoc();
+    const r = await ORDO.file.exportAs({ format, defaultName: baseName(), payload });
     if (!r) return;
     if (!r.ok) { toast("导出失败：" + ((r.error && r.error.message) || "未知错误")); return; }
     if (r.data) toast("已导出 · " + r.data.name + "（" + (EXPORT_LABEL[format] || format) + "）");

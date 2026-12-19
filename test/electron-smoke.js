@@ -338,12 +338,14 @@ function run({ app, getWindow, store }) {
         const ex1 = await execTool("ordo_export", { format: "html", dir: "/tmp", filename: "ordo-ai-export" });
         const ex2 = await execTool("ordo_export", { format: "md", path: "/tmp/ordo-ai-export.md" });
         const ex3 = await execTool("ordo_export", { formats: ["docx", "pptx"], dir: "/tmp", filename: "ordo-ai-multi" });
-        const exBad = await execTool("ordo_export", { format: "exe" });
+        const exBad = await execTool("ordo_export", { format: "nope" });
+        const exOrdo = await execTool("ordo_export", { format: "ordo", dir: "/tmp", filename: "ordo-ai-export" });
         R.aiExport = {
           one: !!(ex1 && ex1.count === 1 && ex1.exported && ex1.exported[0].path === "/tmp/ordo-ai-export.html" && ex1.exported[0].dir === "/tmp"),
           two: !!(ex2 && ex2.count === 1 && ex2.exported && ex2.exported[0].path === "/tmp/ordo-ai-export.md" && ex2.exported[0].format === "markdown"),
           multi: !!(ex3 && ex3.count === 2 && ex3.exported.map(x => x.path).join("|") === "/tmp/ordo-ai-multi.docx|/tmp/ordo-ai-multi.pptx"),
           bad: !!(exBad && /不支持/.test(exBad.error || "")),
+          ordo: !!(exOrdo && exOrdo.count === 1 && exOrdo.exported && exOrdo.exported[0].path === "/tmp/ordo-ai-export.ordo"),
           dirtyKept: FILE.dirty === true,
         };
         return R;
@@ -667,7 +669,8 @@ function run({ app, getWindow, store }) {
         && v8A.sawStream && v8A.stopMs <= 1600 && v8A.busy === false && v8A.aborted === true && v8A.buttonBack && v8A.hasStopped
         && v8Sc.stayedTop && v8Sc.pinnedFalse
         && v8Pr.blocks && v8Pr.media && v8Pr.comp && v8Pr.selection && v8Pr.platform && v8.exportHasCompField && v8Pr.exportTool
-        && v8.aiExport && v8.aiExport.one && v8.aiExport.two && v8.aiExport.multi && v8.aiExport.bad && v8.aiExport.dirtyKept
+        && v8.aiExport && v8.aiExport.one && v8.aiExport.two && v8.aiExport.multi && v8.aiExport.bad && v8.aiExport.ordo && v8.aiExport.dirtyKept
+        && fs.existsSync("/tmp/ordo-ai-export.ordo") && JSON.parse(fs.readFileSync("/tmp/ordo-ai-export.ordo", "utf8")).format === "ordo"
         && fs.existsSync("/tmp/ordo-ai-export.html") && fs.readFileSync("/tmp/ordo-ai-export.html", "utf8").includes("<!DOCTYPE html>")
         && fs.existsSync("/tmp/ordo-ai-export.md") && fs.existsSync("/tmp/ordo-ai-multi.docx") && fs.existsSync("/tmp/ordo-ai-multi.pptx")
         && v8.runExit && v8.runExit.isFirst && v8.runExit.text === "退出" && v8.runExit.isBtn && v8.runExit.plain && v8.runExit.above && v8.runExit.pages >= 1 && v8.runExit.onIdx >= 0 && v8.runExit.leftRun && v8.noFoot);

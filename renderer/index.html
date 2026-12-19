@@ -116,7 +116,11 @@ body.rail-off #rail{margin-left:calc(-1 * var(--rail))}
   flex:1;overflow:auto;position:relative;
   display:flex;align-items:flex-start;justify-content:center;
   padding:0; /* 编辑视图同样顶格：最小缩放 = 适应窗口，上下贴边不留白 */
+  scrollbar-width:none; /* 默认隐藏滚动条：切页瞬间的溢出不再闪出滚动条，只有放大后才显示 */
 }
+#stage::-webkit-scrollbar{width:0;height:0}
+body.zoomed #stage{scrollbar-width:thin}
+body.zoomed #stage::-webkit-scrollbar{width:9px;height:9px}
 .page-wrap{
   width:calc(var(--pw) * var(--s,1));
   height:calc(var(--ph) * var(--s,1));
@@ -684,6 +688,7 @@ body.run.idle .hint{opacity:0}
   transition:color .2s;
 }
 .runrail .runexit:hover,.runrail .runexit:focus-visible{color:var(--ink)}
+body.viewer .runrail .runexit{display:none}
 body.no-runrail .runrail{opacity:0;transform:translateY(-50%) translateX(-14px);pointer-events:none}
 
 /* 思考中 */
@@ -1903,6 +1908,7 @@ function fit() {
   if (zv) zv.textContent = Math.round(s * 100) + "%";
   const zo = document.getElementById("zoomOut");
   if (zo) zo.disabled = !runMode && S.zoom <= 1;
+  document.body.classList.toggle("zoomed", !runMode && S.zoom > 1);
   $("#progress").style.width = ((S.page + 1) / S.pages.length * 100) + "%";
 }
 
@@ -2052,6 +2058,7 @@ function prev() { if (S.page > 0) goto(S.page - 1); }
 
 /* ═══════════════ 模式 ═══════════════ */
 function setMode(m) {
+  if (document.body.classList.contains("viewer")) m = "run"; // 独立查看器只有运行模式，不能进编辑
   if (FS_MEDIA) exitAppFullscreen(true);
   S.mode = m;
   const run = m === "run";

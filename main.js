@@ -8,6 +8,7 @@ const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
 const { serializeDoc, parseDoc, ensureExt, MAX_FILE_BYTES } = require("./src/docfile");
 const { buildHtml, buildMarkdown, buildDocx, buildPptx, buildXlsx } = require("./src/exporters");
+const { buildStandalone, standaloneAvailability, safeBase } = require("./src/standalone");
 const {
   ConnectionStore,
   GatewayError,
@@ -470,13 +471,110 @@ function _expandHome(p) {
   return String(p || "").replace(/^~(?=\/|\\|$)/, os.homedir());
 }
 
+const STANDALONE_FORMATS = {
+  ordo: { name: "ORDO 独立文档" },
+  app: { name: "macOS 独立应用" },
+  exe: { name: "Windows 独立应用" },
+};
+
+/** 导出 .ordo / macOS 独立应用 / Windows 独立应用（模板在 viewers/，导出时把当前文档塞进包） */
+async function exportStandaloneDoc(i, format, base) {
+  const payload = i.payload || {};
+  const docContent = String(payload.ordo || "");
+  if (!docContent) throw new GatewayError("bad_request", "缺少文档内容（payload.ordo）");
+  const avail = standaloneAvailability(path.join(__dirname, "viewers"));
+  const nativeApp = process.platform === "darwin" && avail.appNative;
+
+  let defExt;
+  if (format === "ordo") defExt = ".ordo";
+  else if (format === "app") {
+    if (!avail.app) throw new GatewayError("bad_request", "缺少 macOS 独立应用运行器模板（viewers/darwin-*）。请先构建模板或下载 GitHub Actions 产物。");
+    defExt = nativeApp ? ".app" : ".app.zip";
+  } else {
+    if (!avail.exe) throw new GatewayError("bad_request", "缺少 Windows 独立应用运行器模板（viewers/win32-x64）。请先运行 npm run viewers 或下载 GitHub Actions 产物。");
+    defExt = "-Windows.zip";
+  }
+
+  const explicitTarget = String(i.target || i.path || i.dir || "").trim();
+  const silent = !!i.silent || !!explicitTarget || !!i.filename;
+  let out;
+  if (silent) {
+    let dir = "";
+    let file = "";
+    if (explicitTarget) {
+      let t = _expandHome(explicitTarget);
+      if (!path.isAbsolute(t)) throw new GatewayError("bad_request", "导出路径必须是绝对路径（可用 ~ 开头）：" + explicitTarget);
+      t = path.resolve(t);
+      let st = null;
+      try { st = fs.statSync(t); } catch {}
+      const dirOnly = !!(i.dir && !i.target && !i.path);
+      const looksDir = /[\\/]$/.test(explicitTarget) || !!(st && st.isDirectory()) || !!i.filename || dirOnly;
+      if (looksDir) dir = t;
+      else if (st && st.isFile()) {
+        if (/\.(ordo|zip)$/i.test(t) || (format === "app" && /\.app$/i.test(t))) file = t;
+        else dir = t;
+      } else file = t;
+    }
+    if (i.filename) {
+      const nm = String(i.filename).replace(/[\\/:*?"<>|]/g, " ").trim();
+      if (!nm) throw new GatewayError("bad_request", "文件名无效");
+      if (!dir) dir = i.sourcePath ? path.dirname(path.resolve(_expandHome(i.sourcePath))) : (i.dir ? path.resolve(_expandHome(i.dir)) : app.getPath("desktop"));
+      file = path.join(dir, nm);
+    }
+    if (!file) {
+      if (!dir) dir = i.sourcePath ? path.dirname(path.resolve(_expandHome(i.sourcePath))) : app.getPath("desktop");
+      file = path.join(dir, base + defExt);
+    }
+    if (format === "ordo") {
+      if (!/\.ordo$/i.test(file)) file += ".ordo";
+    } else if (format === "app") {
+      if (!/\.(app|zip)$/i.test(file)) file += nativeApp ? ".app" : ".app.zip";
+    } else {
+      if (/\.exe$/i.test(file)) file = file.replace(/\.exe$/i, "") + "-Windows.zip";
+      else if (!/\.zip$/i.test(file)) file += "-Windows.zip";
+    }
+    out = file;
+    try { fs.mkdirSync(path.dirname(out), { recursive: true }); }
+    catch (e) { throw new GatewayError("internal", "创建导出目录失败：" + ((e && e.message) || e)); }
+  } else {
+    const defaultPath = path.join(app.getPath("documents"), base + defExt);
+    const extFilter = format === "ordo" ? "ordo" : (format === "app" && nativeApp ? "app" : "zip");
+    const r = await dialog.showSaveDialog(mainWindow, {
+      title: "导出为 " + STANDALONE_FORMATS[format].name,
+      defaultPath,
+      filters: [{ name: STANDALONE_FORMATS[format].name, extensions: [extFilter] }],
+    });
+    if (r.canceled || !r.filePath) return null;
+    out = r.filePath;
+    if (format === "ordo") { if (!/\.ordo$/i.test(out)) out += ".ordo"; }
+    else if (format === "app") { if (!/\.(app|zip)$/i.test(out)) out += nativeApp ? ".app" : ".app.zip"; }
+    else { if (/\.exe$/i.test(out)) out = out.replace(/\.exe$/i, "") + "-Windows.zip"; else if (!/\.zip$/i.test(out)) out += "-Windows.zip"; }
+  }
+
+  if (format === "ordo") {
+    fs.writeFileSync(out, docContent, "utf8");
+    return { path: out, name: path.basename(out), dir: path.dirname(out), format };
+  }
+  const built = buildStandalone({
+    kind: format,
+    appRoot: __dirname,
+    outPath: out,
+    base,
+    docContent,
+    platform: process.platform,
+    arch: process.arch,
+  });
+  return { path: built.path, name: built.name, dir: path.dirname(built.path), format };
+}
+
 async function exportDocument(input) {
   const i = input || {};
   const format = String(i.format || "");
+  const payload = i.payload || {};
+  const base = safeBase(i.defaultName || "未命名");
+  if (format === "ordo" || format === "app" || format === "exe") return exportStandaloneDoc(i, format, base);
   const f = EXPORT_FORMATS[format];
   if (!f) throw new GatewayError("bad_request", "不支持的导出格式：" + format);
-  const payload = i.payload || {};
-  const base = String(i.defaultName || "未命名").replace(/\.ordo$/i, "").replace(/[\\/:*?"<>|]/g, " ").trim() || "未命名";
 
   // AI 直接导出 / 指定了目标路径：不弹保存对话框，直接写到磁盘
   const explicitTarget = String(i.target || i.path || i.dir || "").trim();
@@ -988,6 +1086,7 @@ function createWindow() {
 function buildMenu() {
   const isMac = process.platform === "darwin";
   const cmd = (c) => () => sendRenderer("ordo:menu", c);
+  const avail = standaloneAvailability(path.join(__dirname, "viewers"));
   const recentItems = recents.filter((p) => { try { return fs.existsSync(p); } catch { return false; } }).slice(0, 8)
     .map((p) => ({ label: path.basename(p), click: () => sendRenderer("ordo:open-path", p) }));
 
@@ -1026,6 +1125,10 @@ function buildMenu() {
       {
         label: "导出",
         submenu: [
+          { label: "ORDO 文档（.ordo）…", click: cmd("export:ordo") },
+          { label: avail.app ? (process.platform === "darwin" && avail.appNative ? "macOS 独立应用（.app）…" : "macOS 独立应用（.app.zip）…") : "macOS 独立应用（缺少运行器模板）", enabled: !!avail.app, click: cmd("export:app") },
+          { label: avail.exe ? "Windows 独立应用（.exe 压缩包）…" : "Windows 独立应用（缺少运行器模板）", enabled: !!avail.exe, click: cmd("export:exe") },
+          { type: "separator" },
           { label: "PDF 文档（.pdf）…", click: cmd("export:pdf") },
           { label: "Word 文档（.docx）…", click: cmd("export:docx") },
           { label: "PowerPoint 演示文稿（.pptx）…", click: cmd("export:pptx") },
